@@ -172,7 +172,31 @@ export class Ams {
       weeks: a.weekIndexes || [], weeksStr: a.weeksStr, room: a.room, campus: a.campus,
       teachers: (a.teachers || []).filter(Boolean).map(t => t.replace(/\(\d+\)$/, '')), type: a.courseType?.nameZh?.replace(/_$/, '') || '',
     }));
+    // 每门课有没有教学大纲：和教务系统课表页一样取 get-data（带 searchTeachingSyllabus）
+    const syl = await this.ttSyllabus(sem.id).catch(() => new Map());
+    for (const a of acts) { const x = syl.get(a.lessonId); a.syl = x ? (x.file ? 'file' : 'page') : null; }
     return { semesters: sems.map(({ id, nameZh, nameEn, start, end }) => ({ id, nameZh, nameEn, start, end })), semester: sem, credits: vm.credits ?? null, activities: acts };
+  }
+
+  async personId() {
+    if (this.pid) return this.pid;
+    const html = (await this.get('/student/for-std/course-table', 'zh')).text;
+    const m = html.match(/personId\s*=\s*(\d+)/);
+    if (!m) throw new Error('拿不到教务人员编号');
+    return (this.pid = Number(m[1]));
+  }
+
+  // 课表里各门课的大纲情况：lessonId -> { file: 文件信息 | null }；只记有大纲的
+  async ttSyllabus(semesterId) {
+    this._ttSyl = this._ttSyl || new Map();
+    const r = await this.get(`/student/for-std/course-table/get-data?bizTypeId=2&semesterId=${Number(semesterId)}&dataId=${await this.personId()}&searchTeachingSyllabus=true`);
+    const map = new Map();
+    for (const l of r.json?.lessons || []) {
+      if (!l.hasTeachingSyllabus) continue;
+      const v = { file: !l.hasTeachingStructuredDocument && l.teachingSyllabusFileInfo?.openKey ? l.teachingSyllabusFileInfo : null };
+      map.set(l.id, v); this._ttSyl.set(l.id, v);
+    }
+    return map;
   }
 
   async studentInfo() {
@@ -335,6 +359,8 @@ export class Ams {
   }
   async syllabus(lessonId) {
     lessonId = Number(lessonId);
+    const tt = this._ttSyl?.get(lessonId);
+    if (tt) return { lessonId, found: true, method: tt.file ? 'FILE_UPLOAD' : 'STRUCTURED', files: { zh: tt.file ? { name: tt.file.name, kb: Math.round((tt.file.bytes || 0) / 1024) } : null, en: null }, book: null, reference: null, textbooks: [] };
     const m = await this.syllabusData_(lessonId);
     const f = x => x?.openKey ? { name: x.name, kb: x.sizeOfKb ?? Math.round((x.bytes || 0) / 1024) } : null;
     const txt = (zh, en) => (zh || en) ? { zh: zh || en, en: en || zh } : null;
@@ -347,8 +373,9 @@ export class Ams {
   }
   // 按教学班编号在服务端找到文件再转发，不接受前端传来的文件 key
   async syllabusFile(lessonId, lang) {
-    const m = await this.syllabusData_(Number(lessonId));
-    const fi = lang === 'en' ? (m?.enFileInfo || m?.fileInfo) : (m?.fileInfo || m?.enFileInfo);
+    const tt = this._ttSyl?.get(Number(lessonId));
+    const m = tt ? null : await this.syllabusData_(Number(lessonId));
+    const fi = tt ? tt.file : lang === 'en' ? (m?.enFileInfo || m?.fileInfo) : (m?.fileInfo || m?.enFileInfo);
     if (!fi?.openKey) return null;
     const r = await this.request('/student/file/common/download-by-open-key/' + encodeURIComponent(fi.openKey), { raw: true });
     if (r.status !== 200) throw new Error('教务系统返回 ' + r.status);

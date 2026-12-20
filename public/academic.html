@@ -113,6 +113,8 @@
   .blk.off { opacity: .38; }
   .courses { margin-top: 18px; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
   .course { display: flex; gap: 10px; align-items: flex-start; padding: 9px 10px; border-radius: 12px; border: 1px solid var(--line); }
+  .course > div { flex: 1; min-width: 0; }
+  .course button.syl, .course .nosyl { flex: none; align-self: center; white-space: nowrap; }
   .course .sw { width: 4px; align-self: stretch; border-radius: 4px; background: var(--c); flex: none; }
   .course .n { font-weight: 600; font-size: 14px; }
   .course .m { color: var(--muted); font-size: 12.5px; }
@@ -148,7 +150,7 @@
   .sel:first-of-type { border-top: 0; }
   .sel .n { font-weight: 600; font-size: 13.5px; }
   .sel .m { color: var(--muted); font-size: 12px; grid-column: 1; }
-  .sel button { grid-row: 1 / span 2; grid-column: 2; }
+  .sel .selbtns { grid-row: 1 / span 2; grid-column: 2; display: flex; gap: 6px; }
 
   .ctabs { display: flex; gap: 4px; margin: -4px 0 12px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
   .ctabs button { border: 0; border-radius: 0; background: none; padding: 7px 12px; color: var(--muted); font-weight: 550; border-bottom: 2px solid transparent; margin-bottom: -1px; }
@@ -298,14 +300,13 @@ const I18N = {
     weeks: '周次', room: '地点', teacher: '教师',
     noExam: '暂无未结束的考试安排', examsNote: '只显示还没结束的考试；已经考完的请到教务系统查成绩。',
     student: { 姓名: '姓名', 姓名拼音: '拼音', 学号: '学号', 学院: '学院', 专业: '专业', 所在年级: '年级', 层次: '层次', 学生类别: '学生类别', 学制: '学制', 学习方式: '学习方式', 培养方案: '培养方案', 学籍状态: '学籍状态', 是否在籍: '是否在籍', 是否在校: '是否在校', 书院: '书院', 校区: '校区', 入学日期: '入学日期', 预计毕业日期: '预计毕业' },
-    studentNote: '只显示学业相关信息；证件号、联系方式、家庭信息等不在这里展示。',
     noTurn: '现在没有开放的选课轮次', selectTime: '选课时间', dropTime: '退课时间', endsIn: '距离结束', startsIn: '距离开始', ended: '已结束',
     d: '天', h: '时', m: '分', bulletin: '选课公告', rules: '选课规则',
     selected: '已选课程', noSelected: '还没有选课', selTT: '课表', selTTTip: '用课表形式查看已选课程', selTTTitle: '已选课程课表', noTimeCourses: '没有排课时间的课程：', total: n => `共 ${n} 个教学班`, noMatch: '没有符合条件的教学班',
     fCourse: '课程名称 / 代码', fLesson: '教学班代码', fTeacher: '授课教师', fWeek: '上课星期', fDept: '开课院系', fType: '课程类型', fCredit: '学分', fSeat: '仅看有余量', fReset: '重置', noRetake: '没有需要重修的课程', noFav: '收藏夹是空的，点课程右边的 ☆ 收藏',
     prev: '上一页', next: '下一页', page: (a, b) => `${a} / ${b}`,
     add: '选课', drop: '退课', submit: '确定提交',
-    syl: '大纲', sylTip: '查看课程大纲', sylTitle: '课程大纲', sylOpen: '新窗口打开', sylDownload: '下载', sylBook: '教材', sylRef: '参考书',
+    syl: '大纲', sylNotUp: '大纲未上传', sylTip: '查看课程大纲', sylTitle: '课程大纲', sylOpen: '新窗口打开', sylDownload: '下载', sylBook: '教材', sylRef: '参考书',
     sylNoFile: '这门课的大纲不是以文件形式上传的，请在教务系统里查看。', sylNone: '这门课还没有上传教学大纲。',
     fav: '收藏', unfav: '取消收藏', favOk: '已收藏', unfavOk: '已取消收藏', unfavT: '取消收藏', unfavPack: '这是打包收藏的，下面这些会一起取消收藏：',
     favNote: '收藏会同步到教务系统的“我的收藏”，可以随时取消，不影响选课结果。', favPackT: '打包收藏',
@@ -333,14 +334,13 @@ const I18N = {
     weeks: 'Weeks', room: 'Room', teacher: 'Teacher',
     noExam: 'No upcoming exams', examsNote: 'Only exams that haven’t ended are shown. Check grades in the academic system.',
     student: { 姓名: 'Name', 姓名拼音: 'Pinyin', 学号: 'Student ID', 学院: 'School', 专业: 'Major', 所在年级: 'Cohort', 层次: 'Level', 学生类别: 'Category', 学制: 'Program length', 学习方式: 'Study mode', 培养方案: 'Program plan', 学籍状态: 'Status', 是否在籍: 'Enrolled', 是否在校: 'On campus', 书院: 'College', 校区: 'Campus', 入学日期: 'Entry date', 预计毕业日期: 'Expected graduation' },
-    studentNote: 'Only academic fields are shown; ID numbers, contact details and family information are not displayed here.',
     noTurn: 'No enrollment round is open right now', selectTime: 'Add', dropTime: 'Drop', endsIn: 'Ends in', startsIn: 'Starts in', ended: 'Ended',
     d: 'd', h: 'h', m: 'm', bulletin: 'Announcement', rules: 'Rules',
     selected: 'Selected courses', noSelected: 'No courses selected yet', selTT: 'Timetable', selTTTip: 'View selected courses as a timetable', selTTTitle: 'Selected courses — timetable', noTimeCourses: 'Courses without scheduled times: ', total: n => `${n} classes`, noMatch: 'No matching classes',
     fCourse: 'Course name / code', fLesson: 'Class code', fTeacher: 'Teacher', fWeek: 'Weekday', fDept: 'Department', fType: 'Course type', fCredit: 'Credits', fSeat: 'Seats left only', fReset: 'Reset', noRetake: 'No courses to retake', noFav: 'No favorites yet — click ☆ next to a class',
     prev: 'Prev', next: 'Next', page: (a, b) => `${a} / ${b}`,
     add: 'Add', drop: 'Drop', submit: 'Submit',
-    syl: 'Syllabus', sylTip: 'View the syllabus', sylTitle: 'Syllabus', sylOpen: 'Open in new tab', sylDownload: 'Download', sylBook: 'Textbook', sylRef: 'References',
+    syl: 'Syllabus', sylNotUp: 'No syllabus', sylTip: 'View the syllabus', sylTitle: 'Syllabus', sylOpen: 'Open in new tab', sylDownload: 'Download', sylBook: 'Textbook', sylRef: 'References',
     sylNoFile: 'This syllabus isn’t an uploaded file — view it in the academic system.', sylNone: 'No syllabus has been uploaded for this class yet.',
     fav: 'Favorite', unfav: 'Unfavorite', favOk: 'Added to favorites', unfavOk: 'Removed from favorites', unfavT: 'Remove favorite', unfavPack: 'These were saved as a package and will all be removed:',
     favNote: 'Favorites sync to “My Favorites” in the academic system. You can remove them anytime; enrollment isn’t affected.', favPackT: 'Save package to favorites',
@@ -522,8 +522,13 @@ function renderTimetable() {
       <div class="n">${esc(c.name)}</div>
       <div class="m">${esc(c.code)} · ${esc(c.credits)} ${esc(t('credits'))}${c.type ? ' · ' + esc(c.type) : ''}</div>
       <div class="m">${c.slots.map(s => `${esc(t('days')[s.weekday - 1])} ${s.startUnit}-${s.endUnit} · ${esc(s.weeksStr)}${LANG === 'en' ? ' wk' : '周'}`).join('；')}${c.teachers.length ? ' · ' + esc(c.teachers.join('、')) : ''}</div>
-    </div></div>`).join('')}</div>`;
+    </div>${c.syl ? `<button class="sm syl" data-tsyl="${c.lessonId}" title="${esc(t('sylTip'))}">${esc(t('syl'))}</button>` : `<span class="faint small nosyl">${esc(t('sylNotUp'))}</span>`}</div>`).join('')}</div>`;
   el.innerHTML = h; bindTT();
+  // 课表里的课：有大纲才有按钮（和教务系统课表页一致）
+  el.querySelectorAll('[data-tsyl]').forEach(b => b.onclick = () => {
+    const a = acts.find(x => x.lessonId === Number(b.dataset.tsyl));
+    openSyllabus({ id: a.lessonId, hasTs: true, courseId: null, code: a.code, name: a.name, nameEn: null, teachers: a.teachers.map(x => ({ zh: x, en: x })) });
+  });
 }
 function bindTT() {
   $('semSel').onchange = e => { tt = null; loadTimetable(e.target.value); };
@@ -567,7 +572,7 @@ function renderStudent() {
     ${Object.keys(student).length
       ? `<dl class="info">${Object.keys(lab).filter(k => student[k]).map(k => `<div><dt>${esc(lab[k])}</dt><dd>${esc(LANG === 'en' ? (student[k].en || student[k].zh) : student[k].zh)}</dd></div>`).join('')}</dl>`
       : `<div class="err">${esc(t('notParsed'))}</div><div class="small">${goAms('/student/for-std/student-info')}</div>`}
-    <p class="faint small" style="margin:12px 0 0">${esc(t('studentNote'))}</p>`;
+`;
 }
 
 // ================= 选课 =================
@@ -763,13 +768,14 @@ function renderSelected() {
   el.innerHTML = `<h3>${esc(t('selected'))}<span class="right">${S.selected.length ? esc(t('totalCredits')(sum)) : ''}${S.selected.length ? `<button class="sm" id="selTT" title="${esc(t('selTTTip'))}">${esc(t('selTT'))}</button>` : ''}</span></h3>` +
     (S.selected.length ? S.selected.map(l => `<div class="sel">
         <div class="n">${esc(LANG === 'en' ? (l.nameEn || l.name) : l.name)}</div>
-        <button class="sm danger" data-drop="${l.id}" ${canDrop() ? '' : 'disabled'}>${esc(t('drop'))}</button>
+        <div class="selbtns">${l.hasTs || l.hasCs ? `<button class="sm syl" data-syl="${l.id}" title="${esc(t('sylTip'))}">${esc(t('syl'))}</button>` : ''}<button class="sm danger" data-drop="${l.id}" ${canDrop() ? '' : 'disabled'}>${esc(t('drop'))}</button></div>
         <div class="m">${esc(L(l.time))}${l.teachers.length ? ' · ' + esc(l.teachers.map(L).join('、')) : ''} · ${esc(l.credits)} ${esc(t('credits'))}</div>
       </div>`).join('') : `<div class="empty">${esc(t('noSelected'))}</div>`);
   el.querySelectorAll('[data-drop]').forEach(b => b.onclick = () => {
     const l = S.selected.find(x => x.id === Number(b.dataset.drop)); doAddDrop('drop', l);
   });
   if ($('selTT')) $('selTT').onclick = openSelTT;
+  el.querySelectorAll('[data-syl]').forEach(b => b.onclick = () => openSyllabus(S.selected.find(x => x.id === Number(b.dataset.syl))));
 }
 
 // 已选课程的课表（弹窗，画法和「我的课表」一样）
