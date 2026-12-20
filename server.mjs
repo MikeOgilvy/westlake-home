@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync, existsSync, rmSync, mkdirSync, statSync } 
 import { join, extname, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
-import { launchChrome, connect } from './cdp.mjs';
+import { launchChrome, connect, findChrome } from './cdp.mjs';
 import * as P from './portal.mjs';
 import { FastLogin } from './login.mjs';
 
@@ -21,7 +21,11 @@ const BIND = process.env.BIND || '127.0.0.1';
 const PUBLIC = process.env.WESTLAKE_HOME_PUBLIC === '1';
 // 服务器上没有图形界面，弹出学校窗口登录用不了
 const WINDOW_LOGIN = process.env.NO_WINDOW_LOGIN !== '1';
-const DATA = process.env.WESTLAKE_HOME_DATA || join(os.homedir(), '.local/share/westlake-home');
+// 数据目录按系统惯例放：Linux ~/.local/share、macOS ~/Library/Application Support、Windows %APPDATA%
+const DATA = process.env.WESTLAKE_HOME_DATA || join(
+  process.platform === 'win32' ? (process.env.APPDATA || join(os.homedir(), 'AppData/Roaming'))
+  : process.platform === 'darwin' ? join(os.homedir(), 'Library/Application Support')
+  : join(os.homedir(), '.local/share'), 'westlake-home');
 const SESSION_FILE = join(DATA, 'session.json');
 const PROFILE = join(DATA, 'chrome');
 mkdirSync(DATA, { recursive: true, mode: 0o700 });
@@ -230,5 +234,9 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, BIND, () => console.log(`西湖学生主页: http://${BIND}:${PORT}/  （会话: ${session ? '已登录' : '未登录'}${PUBLIC ? '，服务器模式' : ''}）`));
+server.listen(PORT, BIND, () => {
+  console.log(`西湖学生主页: http://${BIND}:${PORT}/  （会话: ${session ? '已登录' : '未登录'}${PUBLIC ? '，服务器模式' : ''}）`);
+  console.log(`数据目录: ${DATA}`);
+  if (!findChrome()) console.log('⚠ 找不到 Chrome，登录会失败：请安装 Google Chrome，或设置 CHROME_BIN');
+});
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { try { loginChrome?.proc.kill(); } catch {} fast.close(); process.exit(0); });

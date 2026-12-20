@@ -49,41 +49,61 @@ No more waiting for my.westlake.edu.cn to load: your profile, balances, workflow
 
 ## 🚀 Option 1: run on your own computer
 
-### 1. Prerequisites
+Works on **Windows, macOS and Linux**. You need:
 
-**Node.js 24 or later** (for the built-in WebSocket) and **Google Chrome**.
+| | Requirement | Check |
+|---|---|---|
+| **Node.js** | 24 or later (for the built-in WebSocket) | `node -v` |
+| **Browser** | Google Chrome (Chromium or Microsoft Edge are used if Chrome isn't found) | — |
 
-```bash
-node -v          # should print v24 or later
-google-chrome --version
-```
+### 1. Install Node.js 24+
 
 <details>
-<summary>No Node.js 24? Install it with nvm</summary>
+<summary><b>Windows</b></summary>
+
+In PowerShell (winget ships with Windows 10/11):
+
+```powershell
+winget install OpenJS.NodeJS.LTS
+```
+
+Or download the installer from <https://nodejs.org/>. **Reopen** PowerShell afterwards and check `node -v` shows v24 or later. Need Git too? `winget install Git.Git`.
+
+</details>
+
+<details>
+<summary><b>macOS</b></summary>
+
+With Homebrew:
+
+```bash
+brew install node
+node -v
+```
+
+Or download the installer from <https://nodejs.org/>.
+
+</details>
+
+<details>
+<summary><b>Linux</b></summary>
+
+Distribution packages are often too old; nvm is recommended:
 
 ```bash
 curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
 source ~/.bashrc          # or ~/.zshrc
 nvm install 24
-nvm use 24
+node -v
 ```
 
 </details>
 
-<details>
-<summary>Using Chromium instead of Google Chrome</summary>
-
-Point `CHROME_BIN` at it:
-
-```bash
-CHROME_BIN=/usr/bin/chromium node server.mjs
-```
-
-On macOS, Chrome lives at `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`.
-
-</details>
+Chrome in its default location is found automatically. If it lives elsewhere, or you want another Chromium-based browser, set `CHROME_BIN` to the executable's path.
 
 ### 2. Download and start
+
+Same commands on all three systems (PowerShell on Windows):
 
 ```bash
 git clone https://github.com/MikeOgilvy/westlake-home.git
@@ -91,19 +111,74 @@ cd westlake-home
 node server.mjs
 ```
 
-Open **<http://127.0.0.1:8731/>** and sign in.
+Once it prints `西湖学生主页: http://127.0.0.1:8731/`, open **<http://127.0.0.1:8731/>** and sign in. Closing the terminal stops the service.
+
+> [!TIP]
+> No Git? Use **Code → Download ZIP** on GitHub, unzip it, and run `node server.mjs` inside the folder.
 
 If the university asks for a slider check or a second verification step, click **"Use the university page instead"** below the form: a separate window opens the university's sign-in page for you to finish by hand.
 
 ### 3. (Optional) Show the university logo
 
-The logo belongs to Westlake University, so it isn't in the repository; a built-in icon is shown instead. To show the logo on your own computer:
+A built-in icon is shown by default. To show the logo on your own computer:
 
 ```bash
-./scripts/fetch-logo.sh
+node scripts/fetch-logo.mjs
 ```
 
-### 4. (Optional) Start on login (Linux · systemd user service)
+### 4. (Optional) Start automatically
+
+Run these inside the `westlake-home` folder.
+
+<details>
+<summary><b>Windows</b>: Task Scheduler</summary>
+
+In PowerShell:
+
+```powershell
+$node = (Get-Command node).Source
+$dir  = (Get-Location).Path
+$action  = New-ScheduledTaskAction -Execute $node -Argument "server.mjs" -WorkingDirectory $dir
+$trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
+$set     = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit 0
+Register-ScheduledTask -TaskName "WestlakeHome" -Action $action -Trigger $trigger -Settings $set
+Start-ScheduledTask -TaskName "WestlakeHome"
+```
+
+It starts in the background when you log in (a minimized console window may appear). To remove: `Unregister-ScheduledTask -TaskName "WestlakeHome" -Confirm:$false`.
+
+</details>
+
+<details>
+<summary><b>macOS</b>: launchd</summary>
+
+```bash
+mkdir -p ~/Library/LaunchAgents
+cat > ~/Library/LaunchAgents/local.westlake-home.plist <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>local.westlake-home</string>
+  <key>ProgramArguments</key>
+  <array><string>$(command -v node)</string><string>server.mjs</string></array>
+  <key>WorkingDirectory</key><string>$PWD</string>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>/tmp/westlake-home.log</string>
+  <key>StandardErrorPath</key><string>/tmp/westlake-home.log</string>
+</dict>
+</plist>
+EOF
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.westlake-home.plist
+```
+
+To remove: `launchctl bootout gui/$(id -u)/local.westlake-home && rm ~/Library/LaunchAgents/local.westlake-home.plist`.
+
+</details>
+
+<details>
+<summary><b>Linux</b>: systemd user service</summary>
 
 ```bash
 mkdir -p ~/.config/systemd/user
@@ -124,6 +199,10 @@ systemctl --user daemon-reload
 systemctl --user enable --now westlake-home
 systemctl --user status westlake-home
 ```
+
+To remove: `systemctl --user disable --now westlake-home`.
+
+</details>
 
 ---
 
@@ -246,7 +325,7 @@ rm -rf ~/westlake-home ~/.local/share/westlake-home
 ## 🔒 Security & privacy
 
 - The password is only typed into the university's sign-in page at sign-in time — **never written to disk or logged**.
-- Files kept locally (mode 600, by default in `~/.local/share/westlake-home/`):
+- Files kept locally (mode 600) in: Windows `%APPDATA%\westlake-home`, macOS `~/Library/Application Support/westlake-home`, Linux `~/.local/share/westlake-home`. The actual path is printed at startup.
 
   | File | Contents |
   |---|---|
@@ -272,7 +351,7 @@ rm -rf ~/westlake-home ~/.local/share/westlake-home
 | `portal.mjs` | Calls the my.westlake.edu.cn portal APIs and shapes the data (zh / en) |
 | `public/index.html` | Front end |
 | `Dockerfile` · `deploy.sh` | Server deployment |
-| `scripts/fetch-logo.sh` | Optional: download the university logo locally |
+| `scripts/fetch-logo.mjs` | Optional: download the university logo locally |
 
 <details>
 <summary>Environment variables</summary>
@@ -281,8 +360,8 @@ rm -rf ~/westlake-home ~/.local/share/westlake-home
 |---|---|---|
 | `PORT` | `8731` | Listen port |
 | `BIND` | `127.0.0.1` | Listen address (`0.0.0.0` inside the container) |
-| `WESTLAKE_HOME_DATA` | `~/.local/share/westlake-home` | Data directory |
-| `CHROME_BIN` | `google-chrome` | Chrome / Chromium executable |
+| `WESTLAKE_HOME_DATA` | see “Security & privacy” | Data directory |
+| `CHROME_BIN` | auto-detected | Chrome / Chromium / Edge executable |
 | `CHROME_ARGS` | — | Extra Chrome flags (`--no-sandbox` etc. inside the container) |
 | `WESTLAKE_HOME_PUBLIC` | — | `1` = server mode (behind a reverse proxy) |
 | `NO_WINDOW_LOGIN` | — | `1` = disable "use the university page" sign-in |

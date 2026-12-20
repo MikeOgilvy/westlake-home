@@ -49,41 +49,61 @@
 
 ## 🚀 方式一：在自己电脑上运行
 
-### 1. 准备环境
+支持 **Windows、macOS、Linux**。需要两样东西：
 
-需要 **Node.js 24 或更高版本**（用到内置 WebSocket）和 **Google Chrome**。
+| | 要求 | 检查命令 |
+|---|---|---|
+| **Node.js** | 24 或更高版本（用到内置 WebSocket） | `node -v` |
+| **浏览器** | Google Chrome（找不到时也会用 Chromium 或 Microsoft Edge） | — |
 
-```bash
-node -v          # 应显示 v24 或更高
-google-chrome --version
-```
+### 1. 安装 Node.js 24+
 
 <details>
-<summary>没有 Node.js 24？用 nvm 安装</summary>
+<summary><b>Windows</b></summary>
+
+在 PowerShell 里运行（Windows 10/11 自带 winget）：
+
+```powershell
+winget install OpenJS.NodeJS.LTS
+```
+
+也可以到 <https://nodejs.org/> 下载安装包。装完**重新打开** PowerShell，再运行 `node -v` 确认是 v24 或更高。没有 Git 的话一并安装：`winget install Git.Git`。
+
+</details>
+
+<details>
+<summary><b>macOS</b></summary>
+
+用 Homebrew：
+
+```bash
+brew install node
+node -v
+```
+
+或者到 <https://nodejs.org/> 下载安装包。
+
+</details>
+
+<details>
+<summary><b>Linux</b></summary>
+
+发行版自带的 Node 往往太旧，推荐用 nvm：
 
 ```bash
 curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
 source ~/.bashrc          # zsh 用户换成 ~/.zshrc
 nvm install 24
-nvm use 24
+node -v
 ```
 
 </details>
 
-<details>
-<summary>用 Chromium 而不是 Google Chrome</summary>
-
-启动时用 `CHROME_BIN` 指定路径即可，例如：
-
-```bash
-CHROME_BIN=/usr/bin/chromium node server.mjs
-```
-
-macOS 上的 Chrome 路径是 `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`。
-
-</details>
+Chrome 装在默认位置即可，程序会自己找。装在别处，或者想用别的 Chromium 系浏览器，用环境变量 `CHROME_BIN` 指定可执行文件路径。
 
 ### 2. 下载并启动
+
+三个系统的命令都一样（Windows 在 PowerShell 里运行）：
 
 ```bash
 git clone https://github.com/MikeOgilvy/westlake-home.git
@@ -91,19 +111,74 @@ cd westlake-home
 node server.mjs
 ```
 
-浏览器打开 **<http://127.0.0.1:8731/>**，登录即可。
+看到 `西湖学生主页: http://127.0.0.1:8731/` 后，用浏览器打开 **<http://127.0.0.1:8731/>** 登录即可。关掉这个终端窗口，服务也会停止。
 
-本机模式下，如果学校要求滑块验证、二次验证等，点登录框下方的“**改用学校页面登录**”，会弹出一个独立的学校登录窗口，在里面手动完成。
+> [!TIP]
+> 不想用 Git，也可以在 GitHub 页面点 **Code → Download ZIP**，解压后在解压出的文件夹里运行 `node server.mjs`。
+
+如果学校要求滑块验证、二次验证等，点登录框下方的“**改用学校页面登录**”，会弹出一个独立的学校登录窗口，在里面手动完成。
 
 ### 3.（可选）显示学校校徽
 
-校徽属于西湖大学，所以没有放进仓库，默认显示自带图标。想在自己电脑上显示校徽：
+主页默认显示自带图标。想在自己电脑上显示校徽：
 
 ```bash
-./scripts/fetch-logo.sh
+node scripts/fetch-logo.mjs
 ```
 
-### 4.（可选）开机自动启动（Linux · systemd 用户服务）
+### 4.（可选）开机自动启动
+
+以下命令都要在 `westlake-home` 文件夹里运行。
+
+<details>
+<summary><b>Windows</b>：任务计划程序</summary>
+
+在 PowerShell 里运行：
+
+```powershell
+$node = (Get-Command node).Source
+$dir  = (Get-Location).Path
+$action  = New-ScheduledTaskAction -Execute $node -Argument "server.mjs" -WorkingDirectory $dir
+$trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
+$set     = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit 0
+Register-ScheduledTask -TaskName "WestlakeHome" -Action $action -Trigger $trigger -Settings $set
+Start-ScheduledTask -TaskName "WestlakeHome"
+```
+
+登录 Windows 后会在后台启动（可能会有一个最小化的控制台窗口）。取消自启：`Unregister-ScheduledTask -TaskName "WestlakeHome" -Confirm:$false`。
+
+</details>
+
+<details>
+<summary><b>macOS</b>：launchd</summary>
+
+```bash
+mkdir -p ~/Library/LaunchAgents
+cat > ~/Library/LaunchAgents/local.westlake-home.plist <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>local.westlake-home</string>
+  <key>ProgramArguments</key>
+  <array><string>$(command -v node)</string><string>server.mjs</string></array>
+  <key>WorkingDirectory</key><string>$PWD</string>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>/tmp/westlake-home.log</string>
+  <key>StandardErrorPath</key><string>/tmp/westlake-home.log</string>
+</dict>
+</plist>
+EOF
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.westlake-home.plist
+```
+
+取消自启：`launchctl bootout gui/$(id -u)/local.westlake-home && rm ~/Library/LaunchAgents/local.westlake-home.plist`。
+
+</details>
+
+<details>
+<summary><b>Linux</b>：systemd 用户服务</summary>
 
 ```bash
 mkdir -p ~/.config/systemd/user
@@ -122,8 +197,12 @@ EOF
 
 systemctl --user daemon-reload
 systemctl --user enable --now westlake-home
-systemctl --user status westlake-home      # 查看运行状态
+systemctl --user status westlake-home
 ```
+
+取消自启：`systemctl --user disable --now westlake-home`。
+
+</details>
 
 ---
 
@@ -246,7 +325,7 @@ rm -rf ~/westlake-home ~/.local/share/westlake-home
 ## 🔒 安全与隐私
 
 - 密码只在登录那一刻被填进学校的登录页，**不写盘、不打日志**。
-- 本地保存的文件（权限 600，默认在 `~/.local/share/westlake-home/`）：
+- 本地保存的文件（权限 600），位置：Windows `%APPDATA%\westlake-home`，macOS `~/Library/Application Support/westlake-home`，Linux `~/.local/share/westlake-home`。启动时终端里会打印实际路径。
 
   | 文件 | 内容 |
   |---|---|
@@ -272,7 +351,7 @@ rm -rf ~/westlake-home ~/.local/share/westlake-home
 | `portal.mjs` | 调用 my.westlake.edu.cn 门户接口，整理成主页数据（中英文） |
 | `public/index.html` | 主页前端 |
 | `Dockerfile` · `deploy.sh` | 服务器部署 |
-| `scripts/fetch-logo.sh` | 可选：下载学校校徽到本机 |
+| `scripts/fetch-logo.mjs` | 可选：下载学校校徽到本机 |
 
 <details>
 <summary>环境变量</summary>
@@ -281,8 +360,8 @@ rm -rf ~/westlake-home ~/.local/share/westlake-home
 |---|---|---|
 | `PORT` | `8731` | 监听端口 |
 | `BIND` | `127.0.0.1` | 监听地址（容器内为 `0.0.0.0`） |
-| `WESTLAKE_HOME_DATA` | `~/.local/share/westlake-home` | 数据目录 |
-| `CHROME_BIN` | `google-chrome` | Chrome / Chromium 可执行文件 |
+| `WESTLAKE_HOME_DATA` | 见上文“安全与隐私” | 数据目录 |
+| `CHROME_BIN` | 自动查找 | Chrome / Chromium / Edge 可执行文件 |
 | `CHROME_ARGS` | — | 额外的 Chrome 启动参数（容器内为 `--no-sandbox` 等） |
 | `WESTLAKE_HOME_PUBLIC` | — | 设为 `1` 进入服务器模式（经反向代理访问） |
 | `NO_WINDOW_LOGIN` | — | 设为 `1` 关闭“弹出学校页面登录” |

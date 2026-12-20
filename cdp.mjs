@@ -1,8 +1,31 @@
 // 极简 Chrome DevTools Protocol 客户端（Node 24 内置 WebSocket，无依赖）
 import { spawn } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, existsSync } from 'node:fs';
+import { join, delimiter } from 'node:path';
 
-const CHROME = process.env.CHROME_BIN || 'google-chrome';
+// 按系统找 Chrome；找不到 Google Chrome 时退而用 Chromium / Edge（同样基于 Chromium，支持 DevTools 协议）
+export function findChrome() {
+  if (process.env.CHROME_BIN) return process.env.CHROME_BIN;
+  const env = process.env;
+  const candidates = {
+    darwin: [
+      '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+      join(env.HOME || '', 'Applications/Google Chrome.app/Contents/MacOS/Google Chrome'),
+      '/Applications/Chromium.app/Contents/MacOS/Chromium',
+      '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+    ],
+    win32: [env.PROGRAMFILES, env['PROGRAMFILES(X86)'], env.LOCALAPPDATA].filter(Boolean).flatMap(base => [
+      join(base, 'Google/Chrome/Application/chrome.exe'),
+      join(base, 'Chromium/Application/chrome.exe'),
+      join(base, 'Microsoft/Edge/Application/msedge.exe'),
+    ]),
+  }[process.platform];
+  if (candidates) return candidates.find(existsSync) || null;
+  // Linux 等：在 PATH 里找
+  const names = ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser', 'microsoft-edge'];
+  for (const dir of (env.PATH || '').split(delimiter)) for (const n of names) if (existsSync(join(dir, n))) return join(dir, n);
+  return null;
+}
 
 export async function launchChrome({ profileDir, port, url = 'about:blank', headless = false, lang }) {
   mkdirSync(profileDir, { recursive: true });
@@ -19,9 +42,14 @@ export async function launchChrome({ profileDir, port, url = 'about:blank', head
   if (headless) args.push('--headless=new');
   else args.push(`--app=${url}`);
   if (headless) args.push(url);
-  const proc = spawn(CHROME, args, { stdio: 'ignore', detached: false });
+  const chrome = findChrome();
+  if (!chrome) throw new Error('找不到 Chrome：请安装 Google Chrome，或用环境变量 CHROME_BIN 指定 Chrome / Chromium / Edge 的路径');
+  const proc = spawn(chrome, args, { stdio: 'ignore', detached: false });
+  let spawnError = null;
+  proc.on('error', e => { spawnError = e; });
   const deadline = Date.now() + 15000;
   while (Date.now() < deadline) {
+    if (spawnError) throw new Error(`Chrome 启动失败（${chrome}）：${spawnError.message}`);
     try {
       const v = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
       return { proc, port, wsUrl: v.webSocketDebuggerUrl };
