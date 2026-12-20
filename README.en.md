@@ -23,7 +23,7 @@ No more waiting for my.westlake.edu.cn to load: your profile, balances, workflow
 
 </div>
 
-Complete a task, register for an event, or search for “repair” to try Campus Services. The demo uses fictional data and never connects to university systems. Reload the page or select **Reset** to restore the sample data.
+Complete a task, register for an event, or open **BrandNewAMS** to explore the timetable, exams, student record and demo enrollment. The demo uses fictional data and never connects to university systems. Reload either page to restore its sample data, or select **Reset** on the home page.
 
 > [!IMPORTANT]
 > **This is an unofficial project**, not affiliated with Westlake University or its Office of Information Technology. It relies on the portal's undocumented internal APIs, which may change at any time. **Use it only with your own account, for yourself.**
