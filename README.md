@@ -1,6 +1,11 @@
 <div align="center">
 
-# 🏫 西湖学生主页
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/westlake-logo-white.png">
+  <img src="docs/westlake-logo-color.png" alt="西湖大学 Westlake University" height="72">
+</picture>
+
+# 西湖学生主页
 
 **一个自己部署、自己使用的西湖大学学生主页**
 
