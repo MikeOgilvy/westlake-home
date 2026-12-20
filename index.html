@@ -276,6 +276,7 @@ const LINKS = [
     ["网办大厅", "Online Office Hall", "one 流程 办事 workflow", "apps", "orange"],
     ["Canvas 学习系统", "Canvas", "canvas 课程 作业 course", "brand:canvas", "red"],
     ["学生信息系统 SIS", "Student Information System", "sis 成绩 选课 grades", "idcard", "indigo"],
+    ["船鑫教务系统", "BrandNewAMS", "船鑫 BrandNewAMS 教务 课表 考试 选课 学籍 timetable exams enrollment", "gradcap", "orange", "academic.html"],
     ["教务系统", "Academic Management System", "ams 教务 academic", "calendar", "teal"],
     ["预约中心", "Reservation Center", "booking 场地 预约 reserve room", "clock", "amber"],
     ["知识库 WeDrive", "WeDrive", "wedrive 网盘 文档 drive", "cloud", "cyan"],
@@ -322,8 +323,8 @@ function renderLinks() {
     const sec = document.createElement('section');
     sec.innerHTML = `<h2>${esc(t('sections')[si])}</h2><div class="grid"></div>`;
     const grid = sec.querySelector('.grid');
-    for (const [zh, en, tags, icon, color = 'slate'] of items) {
-      const href = '#'+icon;
+    for (const [zh, en, tags, icon, color = 'slate', page] of items) {
+      const href = page || '#'+icon;
       const a = document.createElement('a');
       a.className = 'tile'; a.href = href; 
       a.style.setProperty('--c', C[color]);
@@ -584,6 +585,7 @@ function show(key) {
 document.addEventListener('click',e=>{
   const a=e.target.closest('a');
   if(!a) return;
+  if(a.getAttribute('href') === 'academic.html') return;
   e.preventDefault();
   const key=a.hash.slice(1);
   if(key.startsWith('ann-')) {changes.add(key);draw();}
