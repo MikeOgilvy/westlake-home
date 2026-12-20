@@ -295,7 +295,6 @@ const I18N = {
     count: (a, b) => `已选 ${a} / ${b}`, notOpen: '现在不在选课时间',
     confirmAddT: '确认选课', confirmDropT: '确认退课',
     confirmAddQ: '确定要选下面这门课吗？', confirmDropQ: '确定要退掉下面这门课吗？',
-    confirmNote: '会真的提交到学校教务系统，和在教务系统里点按钮效果一样。',
     yes: '确定', no: '取消', working: '正在提交…',
     addOk: n => `已选上「${n}」`, dropOk: n => `已退掉「${n}」`, failed: '没成功：', pending: '教务系统还没给出结果，请稍后刷新已选课程确认',
     loadFail: '加载失败：', goAms: '去教务系统查看', notParsed: '没能读取这部分内容（教务系统页面可能改版了）。',
@@ -329,7 +328,6 @@ const I18N = {
     count: (a, b) => `${a} / ${b} enrolled`, notOpen: 'Enrollment is not open right now',
     confirmAddT: 'Add course', confirmDropT: 'Drop course',
     confirmAddQ: 'Add the class below?', confirmDropQ: 'Drop the class below?',
-    confirmNote: 'This is submitted to the university’s academic system for real — same as clicking the button there.',
     yes: 'Confirm', no: 'Cancel', working: 'Submitting…',
     addOk: n => `Added “${n}”`, dropOk: n => `Dropped “${n}”`, failed: 'Didn’t work: ', pending: 'No result yet — refresh your selected courses in a moment to check',
     loadFail: 'Failed to load: ', goAms: 'View in the academic system', notParsed: 'Couldn’t read this section (the academic system page may have changed).',
@@ -590,6 +588,19 @@ function countdown() {
   if (now <= en) return `<div class="muted small">${esc(t('endsIn'))}</div><div class="big">${esc(fmt(en - now))}</div>`;
   return `<div class="big muted">${esc(t('ended'))}</div>`;
 }
+// 轮次名：教务系统只有中文，英文界面按常见格式翻译（翻不全就保留原文）
+function turnName(tr) {
+  if (LANG !== 'en') return tr.name;
+  const NUM = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
+  let s = tr.name
+    .replace(/(\d{4})\s*年?\s*(春季|秋季|夏季|冬季|春|秋|夏|冬)学期/, (_, y, se) => `${y} ${{ 春: 'Spring', 秋: 'Fall', 夏: 'Summer', 冬: 'Winter' }[se[0]]} `)
+    .replace(/第([一二三四五六七八九十\d]+)轮/, (_, n) => `Round ${NUM[n] || n} `)
+    .replace(/退补选/, 'Add/Drop ').replace(/补退选/, 'Add/Drop ').replace(/补选/, 'Late Enrollment ').replace(/预选/, 'Pre-enrollment ').replace(/选课/, 'Enrollment ')
+    .replace(/\s+/g, ' ').trim();
+  return /[\u4e00-\u9fff]/.test(s) ? tr.name : s.replace(/^(\d{4} \w+) (Round)/, '$1 · $2');
+}
+const semName = tr => LANG === 'en' ? (tr.semesterNameEn || tr.semesterName) : tr.semesterName;
+
 // 选课公告：按当前语言只留一种，整理成“阶段 + 时间 + 说明”的时间线，当前这一轮高亮
 function bulletinHTML(tr) {
   const lines = tr.bulletin.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
@@ -617,8 +628,8 @@ function renderSelect() {
     <div class="card" style="margin-bottom:14px">
       <div class="turn">
         <div>
-          <h3 style="margin-bottom:6px">${ico('select', '#E8710A')}${S.turns.length > 1 ? `<select id="turnSel">${S.turns.map(x => `<option value="${x.id}" ${x.id === tr.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : esc(tr.name)}
-            <span class="tag">${esc(tr.semesterName)}</span></h3>
+          <h3 style="margin-bottom:6px">${ico('select', '#E8710A')}${S.turns.length > 1 ? `<select id="turnSel">${S.turns.map(x => `<option value="${x.id}" ${x.id === tr.id ? 'selected' : ''}>${esc(turnName(x))}</option>`).join('')}</select>` : esc(turnName(tr))}
+            <span class="tag">${esc(semName(tr))}</span></h3>
           <div class="muted small">${esc(t('selectTime'))}: ${esc(tr.select?.startDateTime?.slice(0, 16))} ~ ${esc(tr.select?.endDateTime?.slice(0, 16))}
             &nbsp;·&nbsp; ${esc(t('dropTime'))}: ${esc(tr.drop?.startDateTime?.slice(0, 16))} ~ ${esc(tr.drop?.endDateTime?.slice(0, 16))}</div>
           ${tr.bulletin ? bulletinHTML(tr) : ''}
@@ -776,7 +787,7 @@ function drawSelTT() {
   const noTime = S.selected.filter(l => !l.schedules.length);
   $('ttDlgBody').innerHTML = `
     <div class="ttbar">
-      <h4 style="margin:0">${esc(t('selTTTitle'))}</h4><span class="tag">${esc(S.turn.semesterName)}</span>
+      <h4 style="margin:0">${esc(t('selTTTitle'))}</h4><span class="tag">${esc(semName(S.turn))}</span>
       <select id="selWeek"><option value="">${esc(t('allWeeks'))}</option>${Array.from({ length: maxWeek }, (_, i) => `<option value="${i + 1}" ${selWeek === i + 1 ? 'selected' : ''}>${esc(t('weekOpt')(i + 1))}</option>`).join('')}</select>
       <button class="sm" id="swPrev" ${!selWeek || selWeek <= 1 ? 'disabled' : ''}>‹ ${esc(t('prevWeek'))}</button>
       <button class="sm" id="swNext" ${!selWeek || selWeek >= maxWeek ? 'disabled' : ''}>${esc(t('nextWeek'))} ›</button>
@@ -836,7 +847,7 @@ function confirmBox(kind, lessons, text) {
     $('dlgT').textContent = t(kind === 'add' ? 'confirmAddT' : kind === 'unfav' ? 'unfavT' : 'confirmDropT');
     $('dlgB').textContent = text || t(kind === 'add' ? 'confirmAddQ' : 'confirmDropQ');
     $('dlgCards').innerHTML = lessons.map(lcard).join('');
-    $('dlgN').innerHTML = kind === 'unfav' ? `<span>${esc(t('favNote'))}</span>` : WARN + `<span>${esc(t('confirmNote'))}</span>`;
+    $('dlgN').innerHTML = kind === 'unfav' ? `<span>${esc(t('favNote'))}</span>` : '';
     $('dlgYes').textContent = t('yes'); $('dlgNo').textContent = t('no');
     $('dlgYes').className = kind === 'add' ? 'primary' : 'danger';
     $('dlgYes').onclick = () => { d.close(); res(true); };
@@ -885,7 +896,7 @@ async function submit(kind, payload, label) {
 function pickBox(title, draw, read, mode = 'add') {
   return new Promise(res => {
     const d = $('pickDlg');
-    $('pickT').textContent = title; $('pickN').innerHTML = mode === 'fav' ? `<span>${esc(t('favNote'))}</span>` : WARN + `<span>${esc(t('confirmNote'))}</span>`; $('pickErr').textContent = '';
+    $('pickT').textContent = title; $('pickN').innerHTML = mode === 'fav' ? `<span>${esc(t('favNote'))}</span>` : ''; $('pickErr').textContent = '';
     $('pickYes').textContent = t(mode === 'fav' ? 'fav' : 'submit'); $('pickNo').textContent = t('no');
     draw($('pickBody'));
     $('pickYes').onclick = () => { const r = read(); if (typeof r === 'string') { $('pickErr').textContent = r; return; } d.close(); res(r); };

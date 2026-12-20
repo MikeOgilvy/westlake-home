@@ -230,8 +230,10 @@ export class Ams {
   async csTurns() {
     const sid = await this.studentId();
     const turns = await this.cs(`/open-turns/${sid}`);
-    return (turns || []).map(t => ({
-      id: t.id, name: t.name, semesterName: t.semesterName, bulletin: t.bulletin, allowEnter: t.allowEnter, disallowReasons: t.disallowReasons || [],
+    // 学期英文名：选课配置里带着（教务系统的轮次名没有英文，前端按格式翻译）
+    const semEn = await Promise.all((turns || []).map(t => this.turnSelect(t.id).then(x => x?.semester?.nameEn || null).catch(() => null)));
+    return (turns || []).map((t, i) => ({
+      id: t.id, name: t.name, semesterName: t.semesterName, semesterNameEn: semEn[i], bulletin: t.bulletin, allowEnter: t.allowEnter, disallowReasons: t.disallowReasons || [],
       open: t.openDateTimeRange, select: t.selectDateTimeRange, drop: t.dropDateTimeRange, rules: t.addRulesText || [], showCount: !!t.turnMode?.showCount,
     }));
   }
