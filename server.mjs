@@ -37,7 +37,11 @@ let jar = null, apis = {};   // 每种语言一个客户端，共用同一个 co
 let loginState = { state: 'idle' };   // idle | waiting | error
 let cache = {};              // lang -> { at, data }
 
+const amsCache = new Map();   // 教务数据缓存（按人，换人时清空）
+let amsReady = false;          // ams 对象创建之后才能在 useSession 里用
 function useSession(s) {
+  // 新登录的人和之前不是同一个（或之前没登录）：教务那边按人记的东西全部作废，等登录后重新取
+  if (amsReady && s && s.uid !== session?.uid) { ams.reset(); amsCache.clear(); }
   session = s;
   jar = s ? new P.Jar(s.cookies) : null;
   apis = s ? { zh: P.makeClient(jar, saveSession, 'zh'), en: P.makeClient(jar, saveSession, 'en') } : {};
@@ -67,11 +71,13 @@ async function verifyCookies(mine) {
   catch { return null; }
 }
 const ams = new Ams({ dataDir: DATA, loadSso: () => fast.loadSso() });
+amsReady = true;
 const fast = new FastLogin({
   profileDir: join(DATA, 'chrome-fast'), verify: verifyCookies,
   authUrlFile: join(DATA, 'portal-auth-url.json'), ssoFile: join(DATA, 'sso.json'),
   onSilent: s => { useSession(s); saveSession(); console.log('[fast] 免密登录成功'); },
-  afterLogin: async b => { const t0 = Date.now(); const ok = await ams.collectFrom(b); console.log(`[ams] 教务会话${ok ? '已获取' : '获取失败'}（${Date.now() - t0}ms）`); },
+  // 登录成功：先把上一个人的教务状态清掉（可能换了人），再用这次登录顺路进教务系统
+  afterLogin: async b => { ams.reset(); amsCache.clear(); const t0 = Date.now(); const ok = await ams.collectFrom(b); console.log(`[ams] 教务会话${ok ? '已获取' : '获取失败'}（${Date.now() - t0}ms）`); },
 });
 // 没登录就马上在后台预热（有上次的统一认证登录就顺便免密登录）
 const warm = () => { if (!session) fast.prepare().catch(e => console.log('[fast] 预热失败：', e.message)); };
@@ -152,7 +158,6 @@ async function fetchSummary(api, lang) {
 }
 
 // ---------------- 教务缓存 ----------------
-const amsCache = new Map();
 async function amsCached(key, fn, refresh) {
   const c = amsCache.get(key);
   if (!refresh && c && Date.now() - c.at < 5 * 60e3) return c.data;

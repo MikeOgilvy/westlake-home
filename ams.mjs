@@ -21,7 +21,14 @@ export class Ams {
   }
 
   save() { writeFileSync(this.file, JSON.stringify({ cookies: [...this.cookies].map(([name, value]) => ({ name, value })), savedAt: Date.now() }), { mode: 0o600 }); }
-  clear() { this.cookies.clear(); this.csToken = null; try { rmSync(this.file, { force: true }); } catch {} }
+  // 换人或退出时把和这个人有关的东西全部忘掉：学生编号、选课令牌、各种按人缓存的数据
+  // （之前只清了 cookie，学生编号还留着上一个人的，换号登录后选课系统会报“登录用户不符”）
+  reset() {
+    this.cookies = new Map(); this.csToken = null; this.csTokenAt = 0;
+    this.sid = null; this.pid = null; this._lastAddDrop = 0;
+    for (const k of ['_lessons', '_turnSel', '_packs', '_syl', '_ttSyl', '_semOfTurn', '_simple']) this[k] = null;
+  }
+  clear() { this.reset(); try { rmSync(this.file, { force: true }); } catch {} }
 
   // ---------- 用统一认证凭证换教务系统会话 ----------
   async acquire() {
@@ -48,8 +55,8 @@ export class Ams {
           url = result.value || url;
           if (url.startsWith(BASE + '/') && !/\/sso\//.test(url)) {
             const { cookies } = await b.send('Storage.getCookies');
+            this.reset();
             this.cookies = new Map(cookies.filter(c => c.domain.replace(/^\./, '').endsWith('ams.westlake.edu.cn')).map(c => [c.name, c.value]));
-            this.csToken = null;
             this.save();
             return;
           }
@@ -80,8 +87,9 @@ export class Ams {
       const { result } = await b.send('Runtime.evaluate', { expression: 'location.href', returnByValue: true }, s).catch(() => ({ result: {} }));
       if ((result.value || '').startsWith(BASE + '/') && !/\/sso\//.test(result.value)) {
         const { cookies } = await b.send('Storage.getCookies');
+        this.reset();
         this.cookies = new Map(cookies.filter(c => c.domain.replace(/^\./, '').endsWith('ams.westlake.edu.cn')).map(c => [c.name, c.value]));
-        this.csToken = null; this.save();
+        this.save();
         return true;
       }
     }
