@@ -6,7 +6,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY cdp.mjs login.mjs portal.mjs server.mjs ./
+COPY cdp.mjs login.mjs portal.mjs ams.mjs server.mjs ./
 COPY public ./public
 
 ENV PORT=8731 \
