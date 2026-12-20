@@ -24,6 +24,8 @@ export class Ams {
   // 换人或退出时把和这个人有关的东西全部忘掉：学生编号、选课令牌、各种按人缓存的数据
   // （之前只清了 cookie，学生编号还留着上一个人的，换号登录后选课系统会报“登录用户不符”）
   reset() {
+    this.gen = (this.gen || 0) + 1;   // 代号：重置前发出的请求回来时，不再把结果写进新的状态
+    this.verifiedUid = null;
     this.cookies = new Map(); this.csToken = null; this.csTokenAt = 0;
     this.sid = null; this.pid = null; this._lastAddDrop = 0;
     for (const k of ['_lessons', '_turnSel', '_packs', '_syl', '_ttSyl', '_semOfTurn', '_simple']) this[k] = null;
@@ -34,6 +36,7 @@ export class Ams {
   async acquire() {
     if (this.acquiring) return this.acquiring;
     this.acquiring = (async () => {
+      const gen = this.gen;
       const sso = this.loadSso();
       if (!sso.length) throw new AmsAuthError('没有统一认证登录凭证，请先在主页登录');
       mkdirSync(this.profileDir, { recursive: true, mode: 0o700 });
@@ -55,6 +58,7 @@ export class Ams {
           url = result.value || url;
           if (url.startsWith(BASE + '/') && !/\/sso\//.test(url)) {
             const { cookies } = await b.send('Storage.getCookies');
+            if (gen !== this.gen) throw new AmsAuthError('账号已切换，请重试');   // 期间换了人：这份会话作废
             this.reset();
             this.cookies = new Map(cookies.filter(c => c.domain.replace(/^\./, '').endsWith('ams.westlake.edu.cn')).map(c => [c.name, c.value]));
             this.save();
@@ -100,6 +104,7 @@ export class Ams {
   // locale：教务系统按 user_locale cookie 决定页面语言（和用户在教务系统里的设置无关），解析网页时固定指定语言
   async request(path, { method = 'GET', body, headers = {}, raw = false, retry = true, locale = null } = {}) {
     if (!this.cookies.size) await this.acquire();
+    const gen = this.gen;
     const jar = new Map(this.cookies); if (locale) jar.set('user_locale', locale);
     const res = await fetch(BASE + path, {
       method, redirect: 'manual', signal: AbortSignal.timeout(20000),
@@ -107,6 +112,7 @@ export class Ams {
                  ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...headers },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
+    if (gen !== this.gen) throw new AmsAuthError('账号已切换，请重试');
     for (const line of res.headers.getSetCookie?.() || []) { const [p] = line.split(';'); const i = p.indexOf('='); const k = p.slice(0, i).trim(); if (i > 0 && k !== 'user_locale') this.cookies.set(k, p.slice(i + 1).trim()); }
     const loc = res.headers.get('location') || '';
     const expired = (res.status >= 300 && res.status < 400 && /sso\/login|iam\.westlake|cas/.test(loc)) || res.status === 401;
@@ -121,6 +127,12 @@ export class Ams {
     return { status: res.status, location: loc, text, json: (() => { try { return JSON.parse(text); } catch { return null; } })() };
   }
   get(path, locale = null) { return this.request(path, { locale }); }
+
+  // 教务系统当前登录的是谁（登录名就是学号），用来和主页登录的人核对
+  async loginName() {
+    const r = await this.get('/portal-service/api/v1/poa/sys-auth/account/get-by-login-name');
+    return r.json?.data?.loginName || null;
+  }
 
   // ---------- 数据 ----------
   async studentId() {

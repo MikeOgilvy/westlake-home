@@ -454,7 +454,8 @@ function renderUser() {
     <button class="ghost" id="refreshBtn" title="${t('refresh')}" aria-label="${t('refresh')}">${ico('refresh', C.slate, 'sm')}</button>
     <button class="ghost" id="logoutBtn" title="${t('logout')}" aria-label="${t('logout')}">${ico('logout', C.slate, 'sm')}</button>`;
   $('refreshBtn').onclick = () => load(true);
-  $('logoutBtn').onclick = async () => { await fetch('/api/logout', { method: 'POST' }); lastData = null; boot(); };
+  // 退出：把这个人在页面里留下的东西（头像、上次的账号）都清掉，下一个人登录看不到
+  $('logoutBtn').onclick = async () => { await fetch('/api/logout', { method: 'POST' }); lastData = null; avatarImg = null; localStorage.removeItem('lastUser'); boot(); };
 }
 
 let avatarImg = null;
@@ -471,11 +472,13 @@ function renderMe(r) {
       <div class="meta"><span>${t('studentId')} ${esc(p.code)}</span>${p.orgShort ? `<span class="chip">${esc(p.orgShort)}</span>` : ''}</div>
       <div class="meta">${p.email ? `<span>${esc(p.email)}</span>` : ''}</div>
     </div>`;
+  // 头像地址带版本号（按人和头像算），换了人不会用到上一个人的缓存；没有头像就显示名字
   if (p.hasAvatar) {
-    if (avatarImg?.complete && avatarImg.naturalWidth) $('av').replaceWith(avatarImg.cloneNode());
-    else { avatarImg = new Image(); avatarImg.className = 'avatar'; avatarImg.alt = '';
-           avatarImg.onload = () => $('av')?.replaceWith(avatarImg.cloneNode()); avatarImg.src = '/api/avatar'; }
-  }
+    const src = '/api/avatar?v=' + encodeURIComponent(p.avatarVer || '');
+    if (avatarImg?.dataset.src === src && avatarImg.complete && avatarImg.naturalWidth) $('av').replaceWith(avatarImg.cloneNode());
+    else { avatarImg = new Image(); avatarImg.className = 'avatar'; avatarImg.alt = ''; avatarImg.dataset.src = src;
+           const mine = avatarImg; avatarImg.onload = () => { if (avatarImg === mine) $('av')?.replaceWith(mine.cloneNode()); }; avatarImg.src = src; }
+  } else avatarImg = null;
 }
 
 function renderStats(r) {

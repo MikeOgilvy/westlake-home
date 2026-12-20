@@ -318,7 +318,7 @@ const I18N = {
     confirmAddQ: '确定要选下面这门课吗？', confirmDropQ: '确定要退掉下面这门课吗？',
     yes: '确定', no: '取消', working: '正在提交…',
     addOk: n => `已选上「${n}」`, dropOk: n => `已退掉「${n}」`, failed: '没成功：', pending: '教务系统还没给出结果，请稍后刷新已选课程确认',
-    loadFail: '加载失败：', goAms: '去教务系统查看', notParsed: '没能读取这部分内容（教务系统页面可能改版了）。',
+    loadFail: '加载失败：', userChanged: '主页上换了账号登录，这个页面还是之前的数据。', reload: '刷新页面', goAms: '去教务系统查看', notParsed: '没能读取这部分内容（教务系统页面可能改版了）。',
     otherTabs: s => `教务系统这一轮还有「${s}」，这里没有单独做，课都能在“全部课程”里搜到；也可以`,
   },
   en: {
@@ -352,7 +352,7 @@ const I18N = {
     confirmAddQ: 'Add the class below?', confirmDropQ: 'Drop the class below?',
     yes: 'Confirm', no: 'Cancel', working: 'Submitting…',
     addOk: n => `Added “${n}”`, dropOk: n => `Dropped “${n}”`, failed: 'Didn’t work: ', pending: 'No result yet — refresh your selected courses in a moment to check',
-    loadFail: 'Failed to load: ', goAms: 'View in the academic system', notParsed: 'Couldn’t read this section (the academic system page may have changed).',
+    loadFail: 'Failed to load: ', userChanged: 'A different account signed in on the home page; this page still shows the previous data.', reload: 'Reload', goAms: 'View in the academic system', notParsed: 'Couldn’t read this section (the academic system page may have changed).',
     otherTabs: s => `This round also has “${s}” in the academic system, which isn’t separate here — those classes are all searchable under All Courses. Or`,
   },
 };
@@ -382,14 +382,25 @@ const colorOf = s => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.c
 
 // ================= 请求 =================
 class NeedLogin extends Error {}
+// 打开页面时记下“当前是谁”，之后每个请求都带上；中途换了人，服务器会拒绝，页面提示刷新
+let USER = null;
+const whoami = fetch('/api/status').then(r => r.json()).then(j => { USER = j.user; }).catch(() => {});
 async function api(path, opts = {}) {
-  const r = await fetch('/api/ams/' + path, opts);
+  await whoami;
+  const r = await fetch('/api/ams/' + path, { ...opts, headers: { ...(opts.headers || {}), ...(USER ? { 'X-WH-User': USER } : {}) } });
+  if (r.status === 409) { showUserChanged(); throw new NeedLogin('user_changed'); }
   if (r.status === 401) { const j = await r.json().catch(() => ({})); throw new NeedLogin(j.error || ''); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { const e = new Error(j.error || r.status); e.code = j.code; throw e; }
   return j;
 }
-function showNeedLogin() { $('app').classList.add('hidden'); const n = $('needLogin'); n.classList.remove('hidden'); n.innerHTML = t('needLogin'); }
+function showUserChanged() {
+  $('app').classList.add('hidden'); document.querySelectorAll('dialog[open]').forEach(d => d.close());
+  const n = $('needLogin'); n.classList.remove('hidden'); n.dataset.kind = 'changed';
+  n.innerHTML = `${esc(t('userChanged'))} <button class="sm" onclick="location.reload()">${esc(t('reload'))}</button>`;
+}
+function showNeedLogin() {
+  if ($('needLogin').dataset.kind === 'changed') return; $('app').classList.add('hidden'); const n = $('needLogin'); n.classList.remove('hidden'); n.innerHTML = t('needLogin'); }
 const AMS = 'https://ams.westlake.edu.cn';
 const goAms = (path = '/home/') => `<a href="${AMS + path}" target="_blank" rel="noopener">${esc(t('goAms'))} ↗</a>`;
 // 任何一块出错都只影响这一块，并给出去教务系统查看的入口

@@ -1,4 +1,5 @@
 // 调用 my.westlake.edu.cn 门户接口，整理成主页需要的数据
+import { createHash } from 'node:crypto';
 const BASE = 'https://my.westlake.edu.cn';
 const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36';
 const KF = '/service/xhdxkfzyy7882320728204987658';
@@ -47,6 +48,8 @@ export function makeClient(jar, onChange = () => {}, lang = 'zh') {
 const pick = (s, lang) => { try { const o = JSON.parse(s); if (typeof o !== 'object' || !o) return String(s ?? '');
   return (lang === 'en' ? (o.en || o.zh_CN) : (o.zh_CN || o.en)) || ''; } catch { return s || ''; } };
 const content = j => j?.data?.content;
+// 门户里没设头像的人，image 字段是字符串 "null"
+const imageKey = v => (typeof v === 'string' && v && !/^(null|undefined)$/i.test(v)) ? v : null;
 
 // ---------- 各数据块 ----------
 export async function profile(api, uid) {
@@ -63,17 +66,22 @@ export async function profile(api, uid) {
     gender: kv.gender, email: kv.email,
     org: post.orgName, orgShort: api.lang === 'en' ? post.orgName : post.orgShortName, orgPath: post.fullName,
     post: post.postName,
-    hasAvatar: !!(kv.image || m.image),
+    hasAvatar: !!(imageKey(kv.image) || imageKey(m.image)),
+    // 头像地址带上版本号：换了人或换了头像，浏览器就不会拿缓存里上一个人的头像
+    avatarVer: createHash('sha256').update(`${uid}|${imageKey(kv.image) || imageKey(m.image) || ''}`).digest('hex').slice(0, 12),
   };
 }
 
 export async function avatar(api, uid) {
   const m = content(await api.get(`/service/organization/org-member/${uid}`)) || {};
-  if (!m.image) return null;
-  const t = content(await api.get(`/service/app-common/file/thumbnail-url?w=240&h=240&mode=lfit&storageKey=${encodeURIComponent(m.image)}`));
+  const key = imageKey(m.image);
+  if (!key) return null;
+  const t = content(await api.get(`/service/app-common/file/thumbnail-url?w=240&h=240&mode=lfit&storageKey=${encodeURIComponent(key)}`));
   if (!t) return null;
   const res = await api.raw('/service' + t);
-  return { type: res.headers.get('content-type') || 'image/jpeg', buf: Buffer.from(await res.arrayBuffer()) };
+  const type = res.headers.get('content-type') || '';
+  if (!res.ok || !/^image\//i.test(type)) return null;   // 学校返回的是网页（比如 404 页）就当没有头像
+  return { type, buf: Buffer.from(await res.arrayBuffer()) };
 }
 
 export async function stats(api) {

@@ -342,6 +342,7 @@ rm -rf ~/westlake-home ~/.local/share/westlake-home
 - The student record on the Academics page shows academic fields only; ID numbers, contact details and family information are neither fetched nor shown.
 - Every add / drop needs you to click *Confirm* in a dialog before it is submitted, just like the button in the academic system. There is no auto-enrollment.
 - In local mode the service only accepts requests to `127.0.0.1` and rejects write requests from other sites.
+- One deployment holds one signed-in person at a time; a new sign-in replaces the previous one. Switching accounts clears the previous person's academic data and caches, and the academic-system account is checked against the home-page account (student ID) before anything is shown; pages opened before the switch are asked to reload.
 
 > [!CAUTION]
 > **Don't run it as a shared service for other people.** Their SSO passwords would pass through your server and you'd hold their portal sessions — one incident would expose everyone's university account, and such a page is indistinguishable from phishing. Let each person deploy their own copy. Don't sign in with someone else's account, and don't try to bypass the university's captchas, slider checks or second-step verification.

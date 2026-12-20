@@ -172,8 +172,15 @@ export class FastLogin {
     try {
       const { cookies } = await this.b.send('Storage.getCookies');
       const keep = cookies.filter(c => /(^|\.)(iam|remotework)\.westlake\.edu\.cn$/.test(c.domain.replace(/^\./, '')));
-      if (keep.length) writeFileSync(this.ssoFile, JSON.stringify({ cookies: keep, savedAt: Date.now() }), { mode: 0o600 });
+      this.writeSso(keep);
     } catch {}
+  }
+  // 写入这次登录的统一认证 cookie；一个都没有就删掉旧文件，免得留着上一个人的
+  writeSso(cookies) {
+    if (!this.ssoFile) return;
+    const keep = (cookies || []).filter(c => /(^|\.)(iam|remotework)\.westlake\.edu\.cn$/.test(c.domain.replace(/^\./, '')));
+    if (keep.length) writeFileSync(this.ssoFile, JSON.stringify({ cookies: keep, savedAt: Date.now() }), { mode: 0o600 });
+    else this.clearSso();
   }
   clearSso() { try { this.ssoFile && rmSync(this.ssoFile, { force: true }); } catch {} }
 

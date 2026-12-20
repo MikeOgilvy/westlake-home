@@ -9,6 +9,7 @@ import { readFileSync, writeFileSync, existsSync, rmSync, mkdirSync, statSync } 
 import { join, extname, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
+import { createHash } from 'node:crypto';
 import { launchChrome, connect, findChrome } from './cdp.mjs';
 import * as P from './portal.mjs';
 import { FastLogin } from './login.mjs';
@@ -38,10 +39,16 @@ let loginState = { state: 'idle' };   // idle | waiting | error
 let cache = {};              // lang -> { at, data }
 
 const amsCache = new Map();   // 教务数据缓存（按人，换人时清空）
+const inflight = {};           // 正在取的首页数据（按语言）
 let amsReady = false;          // ams 对象创建之后才能在 useSession 里用
+let sessGen = 0;               // 会话代号：换会话后，之前发出、晚回来的结果不再写进缓存
+// 给前端的“当前是谁”标记（uid 的摘要，不是 uid 本身）：页面开着时换了人，旧页面的操作会被拒绝
+const userTag = () => session ? createHash('sha256').update('wh|' + session.uid).digest('hex').slice(0, 16) : null;
 function useSession(s) {
   // 新登录的人和之前不是同一个（或之前没登录）：教务那边按人记的东西全部作废，等登录后重新取
   if (amsReady && s && s.uid !== session?.uid) { ams.reset(); amsCache.clear(); }
+  sessGen++;
+  for (const k of Object.keys(inflight)) delete inflight[k];
   session = s;
   jar = s ? new P.Jar(s.cookies) : null;
   apis = s ? { zh: P.makeClient(jar, saveSession, 'zh'), en: P.makeClient(jar, saveSession, 'en') } : {};
@@ -57,7 +64,12 @@ function dropSession(reason, { byUser = false } = {}) {
   useSession(null);
   try { rmSync(SESSION_FILE); } catch {}
   // 过期：先试免密重新登录；用户主动退出：连统一认证的登录也一起忘掉，再预热一张空表单
-  if (byUser) { fast.clearSso(); ams.clear(); amsCache.clear(); fast.close().then(() => setTimeout(warm, 300)); }
+  if (byUser) {
+    fast.clearSso(); ams.clear(); amsCache.clear();
+    // 弹窗登录用的是固定的浏览器目录，里面会留着这个人的学校登录；退出时一起删掉，下一个人不会被自动登成他
+    if (!loginChrome) { try { rmSync(PROFILE, { recursive: true, force: true }); } catch {} }
+    fast.close().then(() => setTimeout(warm, 300));
+  }
   else setTimeout(warm, 0);
 }
 if (existsSync(SESSION_FILE)) { try { useSession(JSON.parse(readFileSync(SESSION_FILE, 'utf8'))); } catch {} }
@@ -117,9 +129,10 @@ async function startLogin() {
         const testApi = P.makeClient(new P.Jar(candidate.cookies));
         await testApi.get('/service/organization/personal-setting/info');
       } catch { continue; }
+      fast.writeSso(cookies);
       useSession(candidate); saveSession();
       loginState = { state: 'idle' };
-      console.log('[login] 成功，uid', uid);
+      console.log('[login] 成功');
       return;
     }
     throw Object.assign(new Error('10 分钟内没有完成登录'), { code: 'timeout' });
@@ -142,14 +155,14 @@ async function summary(force, lang) {
   if (inflight[lang]) return inflight[lang];
   return inflight[lang] = fetchSummary(api, lang).finally(() => { inflight[lang] = null; });
 }
-const inflight = {};
 async function fetchSummary(api, lang) {
-  const uid = session.uid;
+  const uid = session.uid, gen = sessGen;
   const parts = { profile: P.profile(api, uid), stats: P.stats(api), affairs: P.affairs(api),
                   announcements: P.announcements(api), activities: P.activities(api, uid) };
   const keys = Object.keys(parts);
   const res = await Promise.allSettled(Object.values(parts));
   const authFail = res.find(r => r.status === 'rejected' && r.reason instanceof P.AuthError);
+  if (gen !== sessGen) throw new P.AuthError('账号已切换');
   if (authFail) { dropSession(authFail.reason.message); throw authFail.reason; }
   const data = { fetchedAt: Date.now() };
   res.forEach((r, i) => { data[keys[i]] = r.status === 'fulfilled' ? { ok: true, data: r.value } : { ok: false, error: String(r.reason?.message || r.reason) }; });
@@ -161,9 +174,30 @@ async function fetchSummary(api, lang) {
 async function amsCached(key, fn, refresh) {
   const c = amsCache.get(key);
   if (!refresh && c && Date.now() - c.at < 5 * 60e3) return c.data;
+  const gen = sessGen, agen = ams.gen;
   const data = await fn();
+  if (gen !== sessGen || agen !== ams.gen) throw new AmsAuthError('账号已切换，请刷新页面');
   amsCache.set(key, { at: Date.now(), data });
   return data;
+}
+
+// 核对教务系统登录的是不是主页登录的这个人（教务登录名 = 学号 = 门户的 code）。
+// 对不上就丢掉教务会话、用这次的统一认证重新进一次；还对不上就拒绝，绝不把别人的教务数据给出去。
+let ownerCheck = null;
+async function ensureAmsOwner() {
+  if (ams.verifiedUid && ams.verifiedUid === session?.uid) return;
+  if (ownerCheck) return ownerCheck;
+  ownerCheck = (async () => {
+    const uid = session.uid, gen = sessGen;
+    const want = cache.zh?.data?.profile?.data?.code || cache.en?.data?.profile?.data?.code || (await P.profile(apis.zh, uid)).code;
+    if (!want) throw new AmsAuthError('拿不到主页登录的学号，请重新登录');
+    let got = await ams.loginName().catch(() => null);
+    if (got !== want) { ams.clear(); await ams.acquire(); got = await ams.loginName().catch(() => null); }
+    if (gen !== sessGen) throw new AmsAuthError('账号已切换，请刷新页面');
+    if (got !== want) { ams.clear(); console.log('[ams] 教务系统登录的账号和主页不一致，已丢弃'); throw new AmsAuthError('教务系统登录的账号和主页不一致，请退出后重新登录'); }
+    ams.verifiedUid = uid;
+  })().finally(() => { ownerCheck = null; });
+  return ownerCheck;
 }
 
 // ---------------- 保活 ----------------
@@ -194,7 +228,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
     if (url.pathname === '/api/status') {
-      return json(res, 200, { loggedIn: !!session, login: loginState, fast: fast.state, windowLogin: WINDOW_LOGIN });
+      return json(res, 200, { loggedIn: !!session, user: userTag(), login: loginState, fast: fast.state, windowLogin: WINDOW_LOGIN });
     }
     if (url.pathname === '/api/login/prepare' && req.method === 'POST') {
       if (!session) fast.prepare().catch(e => console.log('[fast] 预热失败：', e.message));
@@ -241,9 +275,12 @@ const server = http.createServer(async (req, res) => {
     // ---------- 教务系统 ----------
     if (url.pathname.startsWith('/api/ams/')) {
       if (!session) return json(res, 401, { error: '未登录' });
+      // 页面是在别人登录时打开的（中途换了人）：拒绝，让页面刷新
+      const tag = req.headers['x-wh-user'];
+      if (tag && tag !== userTag()) return json(res, 409, { error: '账号已切换，请刷新页面', code: 'user_changed' });
       const r = url.pathname.slice(9), q = url.searchParams;
       const send = async fn => {
-        try { return json(res, 200, await fn()); }
+        try { await ensureAmsOwner(); return json(res, 200, await fn()); }
         catch (e) { return json(res, e instanceof AmsAuthError ? 401 : 502, { error: e.message, code: e.code || null }); }
       };
       if (r === 'overview') return send(() => amsCached('overview', () => ams.overview(), q.has('refresh')));
@@ -261,6 +298,7 @@ const server = http.createServer(async (req, res) => {
       if (r === 'cs/syllabus-file') {
         const id = Number(q.get('lesson')); if (!id) return json(res, 400, { error: '参数不对' });
         try {
+          await ensureAmsOwner();
           const f = await ams.syllabusFile(id, q.get('lang') === 'en' ? 'en' : 'zh');
           if (!f) return json(res, 404, { error: '没有大纲文件' });
           // 只把 PDF / 图片内嵌显示；其他类型一律当附件下载，避免把别的网页内容放到本站下面
