@@ -537,7 +537,8 @@ function draw() {
   const titles=list=>list.map(i=>i.title).join('\n');
   view('ann',t('ann'),titles(announcements));
   view('act',t('act'),titles(activities));
-  view('balance',t('balance'),'¥ 126.80\n'+tr('午餐   − ¥ 15.00\n早餐   − ¥ 6.50','Lunch   − ¥ 15.00\nBreakfast   − ¥ 6.50'));
+  const balance = '1145.14';
+  view('balance',t('balance'),'¥ '+balance+'\n'+tr('午餐   − ¥ 15.00\n早餐   − ¥ 6.50','Lunch   − ¥ 15.00\nBreakfast   − ¥ 6.50'));
   const courses=tr('09:00  线性代数 · A102\n14:00  数据科学导论 · B203','09:00  Linear Algebra · A102\n14:00  Intro to Data Science · B203');
   const loans=tr('《线性代数》 · 7 天后到期\n《时间简史》 · 12 天后到期','Linear Algebra · Due in 7 days\nA Brief History of Time · Due in 12 days');
   const samples={
@@ -564,7 +565,7 @@ function draw() {
     view(key,tr(cn,en),body,key==='house'&&!changes.has(key)?tr('模拟提交报修','Submit demo repair'):null);
   }));
   renderAll({profile:ok({cnName:'林知夏',name:'Zhixia Lin',code:'DEMO-001',orgShort:tr('理学院','Science'),email:'zhixia@example.org'}),
-    stats:ok({balance:'126.80',mail:3,books:2,schedule:2}),affairs:ok(affairs),
+    stats:ok({balance,mail:3,books:2,schedule:2}),affairs:ok(affairs),
     announcements:ok(announcements),activities:ok(activities),fetchedAt:now});
 }
 function show(key) {
