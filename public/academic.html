@@ -170,10 +170,34 @@
   label.opt input { margin-top: 3px; accent-color: var(--accent); }
   label.opt select { margin-top: 6px; max-width: 100%; }
   #ttDlg { max-width: 1100px; width: calc(100% - 40px); max-height: calc(100vh - 40px); overflow: auto; }
-  dialog::backdrop { background: rgb(0 0 0 / .35); }
-  dialog h4 { margin: 0 0 10px; font-size: 16px; }
+  dialog::backdrop { background: rgb(0 0 0 / .4); backdrop-filter: blur(2px); }
+  dialog h4 { margin: 0 0 10px; font-size: 17px; }
   dialog p { margin: 0 0 8px; color: var(--muted); font-size: 14px; }
-  dialog .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  dialog .btns { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+  dialog .btns button { padding: 9px 22px; font-size: 14.5px; border-radius: 11px; }
+  dialog .btns button.danger { background: var(--bad); border-color: var(--bad); color: #fff; font-weight: 600; }
+  dialog.cfm { max-width: 500px; padding: 24px; }
+  .cfm-head { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 14px; }
+  .cfm-head h4 { margin: 3px 0 4px; font-size: 19px; }
+  .cfm-head p { margin: 0; font-size: 14.5px; color: var(--muted); }
+  .lcard { border: 1px solid var(--line); border-left: 4px solid var(--c); border-radius: 12px; padding: 11px 14px; margin-bottom: 8px;
+           background: color-mix(in srgb, var(--c) 7%, var(--card)); }
+  .lcard .n { font-weight: 650; font-size: 15.5px; }
+  .lcard .n .code { font-weight: 500; color: var(--faint); font-size: 12px; margin-left: 6px; }
+  .lcard .m { color: var(--muted); font-size: 13px; margin-top: 3px; }
+  .note { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; margin-top: 12px; font-size: 13px; line-height: 1.5;
+          background: color-mix(in srgb, var(--accent) 11%, transparent); color: color-mix(in srgb, var(--accent) 55%, var(--text)); }
+  .note svg { flex: none; width: 16px; height: 16px; margin-top: 1px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .note:empty { display: none; }
+  /* 选课公告：时间线 */
+  ol.steps { list-style: none; margin: 10px 0 4px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
+  ol.steps li { position: relative; padding: 9px 12px; border: 1px solid var(--line); border-radius: 11px; font-size: 13px; }
+  ol.steps li.now { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  ol.steps li.now::after { content: attr(data-now); position: absolute; top: 8px; right: 10px; font-size: 11px; font-weight: 650; color: var(--accent); }
+  ol.steps b { display: block; font-size: 13.5px; }
+  ol.steps .tm { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; font-size: 12.5px; }
+  ol.steps .d { color: var(--muted); font-size: 12.5px; margin-top: 3px; line-height: 1.45; }
+  .bfoot { color: var(--muted); font-size: 12.5px; margin: 6px 0 0; }
   #toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%) translateY(20px); opacity: 0; transition: .2s; pointer-events: none;
            background: var(--text); color: var(--card); padding: 10px 16px; border-radius: 12px; font-size: 14px; max-width: calc(100% - 40px); z-index: 10; }
   #toast.on { opacity: 1; transform: translateX(-50%); }
@@ -220,16 +244,16 @@
   </div>
 </main>
 
-<dialog id="dlg">
-  <h4 id="dlgT"></h4>
-  <p id="dlgB"></p>
-  <p class="small" id="dlgN"></p>
+<dialog id="dlg" class="cfm">
+  <div class="cfm-head"><span id="dlgIco"></span><div><h4 id="dlgT"></h4><p id="dlgB"></p></div></div>
+  <div id="dlgCards"></div>
+  <div class="note" id="dlgN"></div>
   <div class="btns"><button id="dlgNo"></button><button class="primary" id="dlgYes"></button></div>
 </dialog>
 <dialog id="pickDlg">
   <h4 id="pickT"></h4>
   <div id="pickBody"></div>
-  <p class="small" id="pickN" style="margin-top:12px"></p>
+  <div class="note" id="pickN"></div>
   <div class="err" id="pickErr" style="padding:0"></div>
   <div class="btns"><button id="pickNo"></button><button class="primary" id="pickYes"></button></div>
 </dialog>
@@ -261,11 +285,11 @@ const I18N = {
     add: '选课', drop: '退课', submit: '确定提交',
     packTag: '打包课', groupTag: n => `${n} 个分组`, groupN: n => `第 ${n} 组`,
     pickGroupT: n => `选择「${n}」的分组`, pickGroupHint: '这门课分成几个组上课，请选一个。', needGroup: '请选择分组',
-    pickPackT: '打包选课', needEach: '打包里的每门课都要各选一个教学班', packDrop: s => `这是打包选上的课，会连同 ${s} 一起退掉，确定吗？`, already: '已选', inAms: '去教务系统选', complex: '有分组/打包，需在教务系统选', conflict: '可能时间冲突', sameCourse: '已选同课程的其他班',
+    pickPackT: '打包选课', needEach: '打包里的每门课都要各选一个教学班', packDrop: '这是打包选上的课，下面这些会一起退掉：', nowStage: '进行中', already: '已选', inAms: '去教务系统选', complex: '有分组/打包，需在教务系统选', conflict: '可能时间冲突', sameCourse: '已选同课程的其他班',
     count: (a, b) => `已选 ${a} / ${b}`, notOpen: '现在不在选课时间',
     confirmAddT: '确认选课', confirmDropT: '确认退课',
-    confirmAdd: n => `确定要选「${n}」吗？`, confirmDrop: n => `确定要退掉「${n}」吗？`,
-    confirmNote: '这会真的提交到学校教务系统，和在教务系统里点按钮效果一样。',
+    confirmAddQ: '确定要选下面这门课吗？', confirmDropQ: '确定要退掉下面这门课吗？',
+    confirmNote: '会真的提交到学校教务系统，和在教务系统里点按钮效果一样。',
     yes: '确定', no: '取消', working: '正在提交…',
     addOk: n => `已选上「${n}」`, dropOk: n => `已退掉「${n}」`, failed: '没成功：', pending: '教务系统还没给出结果，请稍后刷新已选课程确认',
     loadFail: '加载失败：', goAms: '去教务系统查看', notParsed: '没能读取这部分内容（教务系统页面可能改版了）。',
@@ -293,10 +317,10 @@ const I18N = {
     add: 'Add', drop: 'Drop', submit: 'Submit',
     packTag: 'Package', groupTag: n => `${n} groups`, groupN: n => `Group ${n}`,
     pickGroupT: n => `Choose a group for “${n}”`, pickGroupHint: 'This class is split into groups. Pick one.', needGroup: 'Choose a group',
-    pickPackT: 'Package enrollment', needEach: 'Pick one class for every course in the package', packDrop: s => `This was enrolled as a package; ${s} will all be dropped. Continue?`, already: 'Selected', inAms: 'Enroll in AMS', complex: 'Has groups/packages — enroll in AMS', conflict: 'Possible time clash', sameCourse: 'Another class of this course is selected',
+    pickPackT: 'Package enrollment', needEach: 'Pick one class for every course in the package', packDrop: 'This was enrolled as a package — all of these will be dropped:', nowStage: 'Now', already: 'Selected', inAms: 'Enroll in AMS', complex: 'Has groups/packages — enroll in AMS', conflict: 'Possible time clash', sameCourse: 'Another class of this course is selected',
     count: (a, b) => `${a} / ${b} enrolled`, notOpen: 'Enrollment is not open right now',
     confirmAddT: 'Add course', confirmDropT: 'Drop course',
-    confirmAdd: n => `Add “${n}”?`, confirmDrop: n => `Drop “${n}”?`,
+    confirmAddQ: 'Add the class below?', confirmDropQ: 'Drop the class below?',
     confirmNote: 'This is submitted to the university’s academic system for real — same as clicking the button there.',
     yes: 'Confirm', no: 'Cancel', working: 'Submitting…',
     addOk: n => `Added “${n}”`, dropOk: n => `Dropped “${n}”`, failed: 'Didn’t work: ', pending: 'No result yet — refresh your selected courses in a moment to check',
@@ -319,6 +343,7 @@ const G = {
   select:   '<path d="M4 6h10M4 12h10M4 18h7"/><path d="m15.5 17 2.2 2.2L22 15"/>',
   doc:      '<path d="M7 3h7l5 5v11.5A1.5 1.5 0 0 1 17.5 21h-10A1.5 1.5 0 0 1 6 19.5v-15A1.5 1.5 0 0 1 7.5 3z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
   user:     '<circle cx="12" cy="8.2" r="3.9"/><path d="M4.6 20.2c.8-3.6 3.7-5.6 7.4-5.6s6.6 2 7.4 5.6"/>',
+  drop:     '<path d="M4 6h10M4 12h10M4 18h7"/><path d="m16 15 5 5M21 15l-5 5"/>',
   exam:     '<path d="M9 4h6M8 4H6.5A1.5 1.5 0 0 0 5 5.5v14A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-14A1.5 1.5 0 0 0 17.5 4H16"/><rect x="9" y="2.5" width="6" height="3" rx="1"/><path d="m9 13 2 2 4-4"/>',
 };
 const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${G[k]}</svg>`;
@@ -554,6 +579,27 @@ function countdown() {
   if (now <= en) return `<div class="muted small">${esc(t('endsIn'))}</div><div class="big">${esc(fmt(en - now))}</div>`;
   return `<div class="big muted">${esc(t('ended'))}</div>`;
 }
+// 选课公告：按当前语言只留一种，整理成“阶段 + 时间 + 说明”的时间线，当前这一轮高亮
+function bulletinHTML(tr) {
+  const lines = tr.bulletin.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  const cjk = x => /[\u4e00-\u9fff]/.test(x);
+  const parse = ls => {
+    const steps = [], foot = [];
+    for (const x of ls) {
+      const note = x.match(/^【(.*)】$/);
+      if (note && steps.length) { steps[steps.length - 1].d.push(note[1]); continue; }
+      const m = x.match(/^([^：:]{1,24})[：:]\s*(.*\d.*)$/);
+      if (m) steps.push({ label: m[1].trim(), time: m[2].trim(), d: [] }); else foot.push(x);
+    }
+    return { steps, foot };
+  };
+  const zh = parse(lines.filter(cjk)), en = parse(lines.filter(x => !cjk(x)));
+  let cur = parse(LANG === 'en' && en.steps.length ? lines.filter(x => !cjk(x)) : lines.filter(cjk));
+  if (!cur.steps.length) return `<details style="margin-top:8px"><summary>${esc(t('bulletin'))}</summary><pre>${esc(tr.bulletin)}</pre></details>`;
+  const nowIdx = zh.steps.findIndex(s => tr.name.includes(s.label));   // 例如轮次名“第一轮选课”对应“第一轮”
+  return `<ol class="steps">${cur.steps.map((s, i) => `<li class="${i === nowIdx ? 'now' : ''}" data-now="${esc(t('nowStage'))}"><b>${esc(s.label)}</b><span class="tm">${esc(s.time)}</span>${s.d.map(x => `<div class="d">${esc(x)}</div>`).join('')}</li>`).join('')}</ol>
+    ${cur.foot.map(x => `<p class="bfoot">${esc(x).replace(/([\w.+-]+@[\w-]+(\.[\w-]+)+)/g, '<a href="mailto:$1">$1</a>')}</p>`).join('')}`;
+}
 function renderSelect() {
   const el = $('p-select'), tr = S.turn;
   el.innerHTML = `
@@ -564,7 +610,7 @@ function renderSelect() {
             <span class="tag">${esc(tr.semesterName)}</span></h3>
           <div class="muted small">${esc(t('selectTime'))}: ${esc(tr.select?.startDateTime?.slice(0, 16))} ~ ${esc(tr.select?.endDateTime?.slice(0, 16))}
             &nbsp;·&nbsp; ${esc(t('dropTime'))}: ${esc(tr.drop?.startDateTime?.slice(0, 16))} ~ ${esc(tr.drop?.endDateTime?.slice(0, 16))}</div>
-          ${tr.bulletin ? `<details style="margin-top:8px"><summary>${esc(t('bulletin'))}</summary><pre>${esc(tr.bulletin)}</pre></details>` : ''}
+          ${tr.bulletin ? bulletinHTML(tr) : ''}
           ${tr.rules?.length ? `<details><summary>${esc(t('rules'))}</summary><pre>${esc(tr.rules.map(r => '· ' + r).join('\n'))}</pre></details>` : ''}
         </div>
         <div class="countdown" id="cd">${countdown()}</div>
@@ -765,12 +811,18 @@ function renderLessons(el, list, paged) {
 }
 
 // 选课/退课：先弹确认框，用户点确定才真正提交
-function confirmBox(kind, name, raw = false) {
+const WARN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.8 2.6 20h18.8z"/><path d="M12 10v4.4M12 17.3h.01"/></svg>';
+const lcard = l => `<div class="lcard" style="--c:${colorOf(l.courseCode || l.code)}"><div class="n">${esc(nm(l))}<span class="code">${esc(l.code)}</span></div>
+  <div class="m">${esc(L(l.time))}</div><div class="m">${esc([l.teachers.map(L).join('、'), `${l.credits} ${t('credits')}`, L(l.type)].filter(Boolean).join(' · '))}</div></div>`;
+// lessons：要选/退的教学班；text：顶部说明（省略则用默认）
+function confirmBox(kind, lessons, text) {
   return new Promise(res => {
     const d = $('dlg');
+    $('dlgIco').innerHTML = ico(kind === 'add' ? 'select' : 'drop', kind === 'add' ? '#E8710A' : '#E5484D', 'lg');
     $('dlgT').textContent = t(kind === 'add' ? 'confirmAddT' : 'confirmDropT');
-    $('dlgB').textContent = raw ? name : t(kind === 'add' ? 'confirmAdd' : 'confirmDrop')(name);
-    $('dlgN').textContent = t('confirmNote');
+    $('dlgB').textContent = text || t(kind === 'add' ? 'confirmAddQ' : 'confirmDropQ');
+    $('dlgCards').innerHTML = lessons.map(lcard).join('');
+    $('dlgN').innerHTML = WARN + `<span>${esc(t('confirmNote'))}</span>`;
     $('dlgYes').textContent = t('yes'); $('dlgNo').textContent = t('no');
     $('dlgYes').className = kind === 'add' ? 'primary' : 'danger';
     $('dlgYes').onclick = () => { d.close(); res(true); };
@@ -788,15 +840,15 @@ async function doAddDrop(kind, l) {
   if (kind === 'drop') return startDrop(l);
   if (packsOf(l).length) return pickPack(l);
   if (l.groupList.length > 1) return pickGroup(l);
-  if (!await confirmBox('add', nm(l))) return;
+  if (!await confirmBox('add', [l])) return;
   submit('add', { items: [{ lesson: l.id }] }, nm(l));
 }
 async function startDrop(l) {
-  let names = [nm(l)];
-  try { const p = await api(`cs/drop-plan?turn=${S.turn.id}&lesson=${l.id}`); if (p.ids.length > 1) names = p.ids.map(id => { const x = S.selected.find(s => s.id === id); return x ? nm(x) : String(id); }); }
+  let list = [l];
+  try { const p = await api(`cs/drop-plan?turn=${S.turn.id}&lesson=${l.id}`); if (p.ids.length > 1) list = p.ids.map(id => S.selected.find(s => s.id === id)).filter(Boolean); }
   catch (e) { if (e instanceof NeedLogin) return showNeedLogin(); return toast(t('failed') + e.message, 'bad'); }
-  if (!await confirmBox('drop', names.length > 1 ? t('packDrop')(names.join('、')) : names[0], names.length > 1)) return;
-  submit('drop', { lesson: l.id }, names.join('、'));
+  if (!await confirmBox('drop', list, list.length > 1 ? t('packDrop') : null)) return;
+  submit('drop', { lesson: l.id }, list.map(nm).join('、'));
 }
 async function submit(kind, payload, label) {
   S.busy = true; toast(t('working'));
@@ -819,7 +871,7 @@ async function submit(kind, payload, label) {
 function pickBox(title, draw, read) {
   return new Promise(res => {
     const d = $('pickDlg');
-    $('pickT').textContent = title; $('pickN').textContent = t('confirmNote'); $('pickErr').textContent = '';
+    $('pickT').textContent = title; $('pickN').innerHTML = WARN + `<span>${esc(t('confirmNote'))}</span>`; $('pickErr').textContent = '';
     $('pickYes').textContent = t('submit'); $('pickNo').textContent = t('no');
     draw($('pickBody'));
     $('pickYes').onclick = () => { const r = read(); if (typeof r === 'string') { $('pickErr').textContent = r; return; } d.close(); res(r); };
