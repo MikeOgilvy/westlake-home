@@ -39,7 +39,7 @@ Complete a task, register for an event, or search for “repair” to try Campus
 | 📋 **My workflows** | To-do / CC / sent / done |
 | 📢 **Announcements** | Latest 5, each linking to the original |
 | 🎉 **Campus events** | Sign-up status, deadline, quota |
-| 🎓 **Academics** | A separate page (Frequently Used → Academics): teaching week and what's open now, a week-by-week timetable, exams, student record, and course enrollment (search, seats, selected courses, add / drop with confirmation) |
+| 🎓 **Academics** | A separate page (Frequently Used → Academics): teaching week and what's open now, a week-by-week timetable, exams, student record, and course enrollment (category tabs and filters, seats, favorites, selected-course timetable, packaged and grouped classes, add / drop with confirmation) |
 | 🔗 **Quick links** | 30+ university systems, searchable in both languages; <kbd>/</kbd> to focus, <kbd>Enter</kbd> to open |
 | 🌓 **Dark / light** | Follows your system by default, switchable |
 | 🌐 **中文 / English** | Fully bilingual; portal content that has an English version switches too |

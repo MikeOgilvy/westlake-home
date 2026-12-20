@@ -420,6 +420,39 @@ export class Ams {
     return this.waitResult_(await this.cs('/add-request', body));
   }
 
+  // 收藏（同步到教务系统的“我的收藏”）。和选课一样：分组课要带分组，打包课按打包一起收藏
+  async csFavAdd(turnId, items, packId = null) {
+    turnId = Number(turnId);
+    const all = new Map((await this.csLessons(turnId)).map(l => [l.id, l]));
+    if (!Array.isArray(items) || !items.length || items.length > 10) throw new Error('参数不对');
+    const pack = packId == null ? null : (await this.csPacks(turnId)).find(p => p.id === Number(packId));
+    if (packId != null && !pack) throw new Error('这个打包不存在或不可选');
+    const lessons = items.map(it => {
+      const l = all.get(Number(it.lesson));
+      if (!l) throw new Error('找不到这个教学班');
+      if (pack && !pack.lessons.includes(l.id)) throw new Error('所选教学班不属于这个打包');
+      const g = l.groupList.length > 1 ? l.groupList.find(x => x.id === Number(it.group)) : null;
+      if (l.groupList.length > 1 && !g) throw new Error(`「${l.name}」需要先选一个分组`);
+      return { lessonId: l.id, scheduleGroupId: g?.id ?? null, virtualCost: null, coursePackId: pack?.id ?? null };
+    });
+    await this.cs('/collection-add', { studentId: await this.studentId(), semesterId: await this.semIdForTurn(turnId), lessons });
+    return { success: true };
+  }
+
+  // 取消收藏：打包收藏的会连同同一打包里的一起取消（和教务系统一样）
+  async favRemovePlan(turnId, lessonId) {
+    const fav = await this.csFavorites(turnId);
+    const l = fav.find(x => x.id === Number(lessonId));
+    if (!l) throw new Error('这门课不在收藏里');
+    const same = l.coursePackAssoc != null ? fav.filter(x => x.coursePackAssoc === l.coursePackAssoc) : [l];
+    return { ids: same.map(x => x.id) };
+  }
+  async csFavRemove(turnId, lessonId) {
+    const { ids } = await this.favRemovePlan(turnId, lessonId);
+    await this.cs('/collection-remove', { studentId: await this.studentId(), semesterId: await this.semIdForTurn(turnId), lessons: ids.map(id => ({ lessonId: id })) });
+    return { success: true, ids };
+  }
+
   // 退课。打包选上的课会连同同一打包里的其他课一起退（和教务系统一样）
   async dropPlan(turnId, lessonId) {
     const selected = await this.csSelected(turnId);

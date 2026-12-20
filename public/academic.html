@@ -164,6 +164,10 @@
   @media (max-width: 900px) { .filters { grid-template-columns: 1fr 1fr; } }
 
   dialog { border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--text); padding: 22px; max-width: 440px; width: calc(100% - 40px); }
+  .btnrow { display: flex; gap: 6px; align-items: center; }
+  button.star { border: 1px solid var(--line); background: var(--card); color: var(--faint); width: 30px; height: 28px; padding: 0; border-radius: 8px; font-size: 16px; line-height: 1; }
+  button.star:hover { color: #C98A00; border-color: #C98A00; }
+  button.star.on { color: #C98A00; border-color: color-mix(in srgb, #C98A00 40%, var(--line)); background: color-mix(in srgb, #C98A00 12%, var(--card)); }
   #pickDlg { max-width: 620px; max-height: calc(100vh - 40px); overflow: auto; }
   label.opt { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 9px 8px; border-radius: 10px; cursor: pointer; font-size: 13.5px; }
   label.opt:hover { background: var(--soft); }
@@ -280,9 +284,11 @@ const I18N = {
     noTurn: '现在没有开放的选课轮次', selectTime: '选课时间', dropTime: '退课时间', endsIn: '距离结束', startsIn: '距离开始', ended: '已结束',
     d: '天', h: '时', m: '分', bulletin: '选课公告', rules: '选课规则',
     selected: '已选课程', noSelected: '还没有选课', selTT: '课表', selTTTip: '用课表形式查看已选课程', selTTTitle: '已选课程课表', noTimeCourses: '没有排课时间的课程：', total: n => `共 ${n} 个教学班`, noMatch: '没有符合条件的教学班',
-    fCourse: '课程名称 / 代码', fLesson: '教学班代码', fTeacher: '授课教师', fWeek: '上课星期', fDept: '开课院系', fType: '课程类型', fCredit: '学分', fSeat: '仅看有余量', fReset: '重置', noRetake: '没有需要重修的课程', noFav: '收藏夹是空的（收藏请在教务系统里操作）',
+    fCourse: '课程名称 / 代码', fLesson: '教学班代码', fTeacher: '授课教师', fWeek: '上课星期', fDept: '开课院系', fType: '课程类型', fCredit: '学分', fSeat: '仅看有余量', fReset: '重置', noRetake: '没有需要重修的课程', noFav: '收藏夹是空的，点课程右边的 ☆ 收藏',
     prev: '上一页', next: '下一页', page: (a, b) => `${a} / ${b}`,
     add: '选课', drop: '退课', submit: '确定提交',
+    fav: '收藏', unfav: '取消收藏', favOk: '已收藏', unfavOk: '已取消收藏', unfavT: '取消收藏', unfavPack: '这是打包收藏的，下面这些会一起取消收藏：',
+    favNote: '收藏会同步到教务系统的“我的收藏”，可以随时取消，不影响选课结果。', favPackT: '打包收藏',
     packTag: '打包课', groupTag: n => `${n} 个分组`, groupN: n => `第 ${n} 组`,
     pickGroupT: n => `选择「${n}」的分组`, pickGroupHint: '这门课分成几个组上课，请选一个。', needGroup: '请选择分组',
     pickPackT: '打包选课', needEach: '打包里的每门课都要各选一个教学班', packDrop: '这是打包选上的课，下面这些会一起退掉：', nowStage: '进行中', already: '已选', inAms: '去教务系统选', complex: '有分组/打包，需在教务系统选', conflict: '可能时间冲突', sameCourse: '已选同课程的其他班',
@@ -312,9 +318,11 @@ const I18N = {
     noTurn: 'No enrollment round is open right now', selectTime: 'Add', dropTime: 'Drop', endsIn: 'Ends in', startsIn: 'Starts in', ended: 'Ended',
     d: 'd', h: 'h', m: 'm', bulletin: 'Announcement', rules: 'Rules',
     selected: 'Selected courses', noSelected: 'No courses selected yet', selTT: 'Timetable', selTTTip: 'View selected courses as a timetable', selTTTitle: 'Selected courses — timetable', noTimeCourses: 'Courses without scheduled times: ', total: n => `${n} classes`, noMatch: 'No matching classes',
-    fCourse: 'Course name / code', fLesson: 'Class code', fTeacher: 'Teacher', fWeek: 'Weekday', fDept: 'Department', fType: 'Course type', fCredit: 'Credits', fSeat: 'Seats left only', fReset: 'Reset', noRetake: 'No courses to retake', noFav: 'No favorites (add them in the academic system)',
+    fCourse: 'Course name / code', fLesson: 'Class code', fTeacher: 'Teacher', fWeek: 'Weekday', fDept: 'Department', fType: 'Course type', fCredit: 'Credits', fSeat: 'Seats left only', fReset: 'Reset', noRetake: 'No courses to retake', noFav: 'No favorites yet — click ☆ next to a class',
     prev: 'Prev', next: 'Next', page: (a, b) => `${a} / ${b}`,
     add: 'Add', drop: 'Drop', submit: 'Submit',
+    fav: 'Favorite', unfav: 'Unfavorite', favOk: 'Added to favorites', unfavOk: 'Removed from favorites', unfavT: 'Remove favorite', unfavPack: 'These were saved as a package and will all be removed:',
+    favNote: 'Favorites sync to “My Favorites” in the academic system. You can remove them anytime; enrollment isn’t affected.', favPackT: 'Save package to favorites',
     packTag: 'Package', groupTag: n => `${n} groups`, groupN: n => `Group ${n}`,
     pickGroupT: n => `Choose a group for “${n}”`, pickGroupHint: 'This class is split into groups. Pick one.', needGroup: 'Choose a group',
     pickPackT: 'Package enrollment', needEach: 'Pick one class for every course in the package', packDrop: 'This was enrolled as a package — all of these will be dropped:', nowStage: 'Now', already: 'Selected', inAms: 'Enroll in AMS', complex: 'Has groups/packages — enroll in AMS', conflict: 'Possible time clash', sameCourse: 'Another class of this course is selected',
@@ -344,6 +352,7 @@ const G = {
   doc:      '<path d="M7 3h7l5 5v11.5A1.5 1.5 0 0 1 17.5 21h-10A1.5 1.5 0 0 1 6 19.5v-15A1.5 1.5 0 0 1 7.5 3z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
   user:     '<circle cx="12" cy="8.2" r="3.9"/><path d="M4.6 20.2c.8-3.6 3.7-5.6 7.4-5.6s6.6 2 7.4 5.6"/>',
   drop:     '<path d="M4 6h10M4 12h10M4 18h7"/><path d="m16 15 5 5M21 15l-5 5"/>',
+  star:     '<path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/>',
   exam:     '<path d="M9 4h6M8 4H6.5A1.5 1.5 0 0 0 5 5.5v14A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-14A1.5 1.5 0 0 0 17.5 4H16"/><rect x="9" y="2.5" width="6" height="3" rx="1"/><path d="m9 13 2 2 4-4"/>',
 };
 const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${G[k]}</svg>`;
@@ -564,9 +573,11 @@ async function loadTurn() {
   await Promise.all([
     loadSelected(),
     api('cs/lessons?turn=' + S.turn.id).then(l => { S.lessons = l; renderTab(); }),
+    loadFav(),
     loadCounts(),
   ]).catch(e => { if (e instanceof NeedLogin) return showNeedLogin(); const c = $('csBody'); if (c) c.innerHTML = `<div class="err">${esc(t('loadFail') + e.message)}</div>`; });
 }
+async function loadFav() { const f = await api('cs/favorites?turn=' + S.turn.id).catch(() => null); if (f) { S.fav = f; renderTab(); } }
 async function loadCounts() { const c = await api('cs/counts?turn=' + S.turn.id).catch(() => null); if (c) { S.counts = c; renderTab(); } }
 const inRange = r => { if (!r) return false; const n = Date.now(); return n >= bj(r.startDateTime) && n <= bj(r.endDateTime); };
 const canAdd = () => inRange(S.turn?.select);
@@ -695,7 +706,7 @@ async function renderRetake(body) {
   S.retake.forEach((c, i) => renderLessons($('rt' + i), (S.lessons || []).filter(l => l.courseCode === c.code), false));
 }
 
-// 我的收藏（只读；收藏/取消收藏请在教务系统里操作）
+// 我的收藏（点 ☆/★ 收藏或取消，同步到教务系统）
 async function renderFav(body) {
   if (!S.fav) {
     body.innerHTML = skel(4);
@@ -703,8 +714,10 @@ async function renderFav(body) {
     if (S.tab !== 'fav') return;
   }
   if (!S.fav.length) { body.innerHTML = `<div class="empty">${esc(t('noFav'))}</div>`; return; }
+  // 收藏里的课用全量列表里的信息（分组、打包），没有的就用收藏接口给的
+  const byId = new Map((S.lessons || []).map(x => [x.id, x]));
   body.innerHTML = `<div id="csList"></div>`;
-  renderLessons($('csList'), S.fav, true);
+  renderLessons($('csList'), S.fav.map(f => byId.get(f.id) || f), true);
 }
 
 async function loadSelected() {
@@ -803,10 +816,11 @@ function renderLessons(el, list, paged) {
         ${packsOf(l).length ? `<span class="tag">${esc(t('packTag'))}</span> ` : ''}${l.groupList.length > 1 ? `<span class="tag">${esc(t('groupTag')(l.groupList.length))}</span> ` : ''}${!sel && selCourses.has(l.courseCode) ? `<span class="tag warn">${esc(t('sameCourse'))}</span> ` : ''}${!sel && overlaps(l) ? `<span class="tag warn">${esc(t('conflict'))}</span>` : ''}
         ${l.remark ? `<div class="m">${esc(l.remark)}</div>` : ''}
       </div>
-      <div class="act">${btn}<span class="cnt ${full ? 'full' : ''}">${n != null ? esc(t('count')(n, l.limit ?? '∞')) : ''}</span></div>
+      <div class="act"><div class="btnrow">${S.fav ? `<button class="star ${favIds().has(l.id) ? 'on' : ''}" data-fav="${l.id}" title="${esc(t(favIds().has(l.id) ? 'unfav' : 'fav'))}" aria-label="${esc(t(favIds().has(l.id) ? 'unfav' : 'fav'))}">${favIds().has(l.id) ? '★' : '☆'}</button>` : ''}${btn}</div><span class="cnt ${full ? 'full' : ''}">${n != null ? esc(t('count')(n, l.limit ?? '∞')) : ''}</span></div>
     </div>`;
   }).join('') + (pages > 1 ? `<div class="pager"><button class="sm" data-pg="-1" ${S.page <= 1 ? 'disabled' : ''}>‹ ${esc(t('prev'))}</button><span>${esc(t('page')(S.page, pages))}</span><button class="sm" data-pg="1" ${S.page >= pages ? 'disabled' : ''}>${esc(t('next'))} ›</button></div>` : '');
   el.querySelectorAll('[data-add]').forEach(b => b.onclick = () => doAddDrop('add', list.find(x => x.id === Number(b.dataset.add))));
+  el.querySelectorAll('[data-fav]').forEach(b => b.onclick = () => toggleFav(list.find(x => x.id === Number(b.dataset.fav))));
   el.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => { S.page += Number(b.dataset.pg); renderLessons(el, list, paged); el.scrollIntoView({ block: 'nearest' }); });
 }
 
@@ -818,11 +832,11 @@ const lcard = l => `<div class="lcard" style="--c:${colorOf(l.courseCode || l.co
 function confirmBox(kind, lessons, text) {
   return new Promise(res => {
     const d = $('dlg');
-    $('dlgIco').innerHTML = ico(kind === 'add' ? 'select' : 'drop', kind === 'add' ? '#E8710A' : '#E5484D', 'lg');
-    $('dlgT').textContent = t(kind === 'add' ? 'confirmAddT' : 'confirmDropT');
+    $('dlgIco').innerHTML = ico(kind === 'add' ? 'select' : kind === 'unfav' ? 'star' : 'drop', kind === 'add' ? '#E8710A' : '#E5484D', 'lg');
+    $('dlgT').textContent = t(kind === 'add' ? 'confirmAddT' : kind === 'unfav' ? 'unfavT' : 'confirmDropT');
     $('dlgB').textContent = text || t(kind === 'add' ? 'confirmAddQ' : 'confirmDropQ');
     $('dlgCards').innerHTML = lessons.map(lcard).join('');
-    $('dlgN').innerHTML = WARN + `<span>${esc(t('confirmNote'))}</span>`;
+    $('dlgN').innerHTML = kind === 'unfav' ? `<span>${esc(t('favNote'))}</span>` : WARN + `<span>${esc(t('confirmNote'))}</span>`;
     $('dlgYes').textContent = t('yes'); $('dlgNo').textContent = t('no');
     $('dlgYes').className = kind === 'add' ? 'primary' : 'danger';
     $('dlgYes').onclick = () => { d.close(); res(true); };
@@ -868,11 +882,11 @@ async function submit(kind, payload, label) {
 }
 
 // 通用的“选择 + 确认”弹窗：draw(body) 画内容，read() 返回要提交的数据或错误文字
-function pickBox(title, draw, read) {
+function pickBox(title, draw, read, mode = 'add') {
   return new Promise(res => {
     const d = $('pickDlg');
-    $('pickT').textContent = title; $('pickN').innerHTML = WARN + `<span>${esc(t('confirmNote'))}</span>`; $('pickErr').textContent = '';
-    $('pickYes').textContent = t('submit'); $('pickNo').textContent = t('no');
+    $('pickT').textContent = title; $('pickN').innerHTML = mode === 'fav' ? `<span>${esc(t('favNote'))}</span>` : WARN + `<span>${esc(t('confirmNote'))}</span>`; $('pickErr').textContent = '';
+    $('pickYes').textContent = t(mode === 'fav' ? 'fav' : 'submit'); $('pickNo').textContent = t('no');
     draw($('pickBody'));
     $('pickYes').onclick = () => { const r = read(); if (typeof r === 'string') { $('pickErr').textContent = r; return; } d.close(); res(r); };
     $('pickNo').onclick = () => { d.close(); res(null); };
@@ -881,7 +895,7 @@ function pickBox(title, draw, read) {
   });
 }
 const cntTxt = (n, lim) => n == null ? '' : t('count')(n, lim ?? '∞');
-async function pickGroup(l) {
+async function pickGroup(l, mode = 'add') {
   let counts = {};
   const draw = body => {
     body.innerHTML = `<p class="muted small" style="margin:0 0 8px">${esc(t('pickGroupHint'))}</p>` + l.groupList.map((g, i) => `
@@ -890,10 +904,10 @@ async function pickGroup(l) {
         <span class="cnt" data-gc="${g.id}">${esc(cntTxt(counts[g.id], g.limit))}</span></label>`).join('');
   };
   api('cs/group-counts?lesson=' + l.id).then(c => { counts = c; document.querySelectorAll('[data-gc]').forEach(el => { const g = l.groupList.find(x => x.id === Number(el.dataset.gc)); el.textContent = cntTxt(counts[g.id], g.limit); }); }).catch(() => {});
-  const r = await pickBox(t('pickGroupT')(nm(l)), draw, () => { const v = document.querySelector('input[name=grp]:checked'); return v ? { group: Number(v.value) } : t('needGroup'); });
-  if (r) submit('add', { items: [{ lesson: l.id, group: r.group }] }, nm(l));
+  const r = await pickBox(t('pickGroupT')(nm(l)), draw, () => { const v = document.querySelector('input[name=grp]:checked'); return v ? { group: Number(v.value) } : t('needGroup'); }, mode);
+  if (r) (mode === 'fav' ? favSubmit : p => submit('add', p, nm(l)))({ items: [{ lesson: l.id, group: r.group }] });
 }
-async function pickPack(l) {
+async function pickPack(l, mode = 'add') {
   const packs = packsOf(l); let pack = packs[0];
   const byId = new Map((S.lessons || []).map(x => [x.id, x]));
   const selIds = new Set(S.selected.map(x => x.id));
@@ -932,8 +946,32 @@ async function pickPack(l) {
     }
     return { pack: pack.id, items: courses.map(([code]) => choice[code]) };
   };
-  const r = await pickBox(t('pickPackT'), draw, read);
-  if (r) submit('add', r, r.items.map(it => nm(byId.get(it.lesson))).join('、'));
+  const r = await pickBox(t(mode === 'fav' ? 'favPackT' : 'pickPackT'), draw, read, mode);
+  if (r) (mode === 'fav' ? favSubmit : p => submit('add', p, p.items.map(it => nm(byId.get(it.lesson))).join('、')))(r);
+}
+
+// 收藏 / 取消收藏（同步到教务系统的“我的收藏”；可以随时取消，所以不弹确认，打包一起取消时才确认）
+const favIds = () => new Set((S.fav || []).map(x => x.id));
+let favBusy = false;
+async function toggleFav(l) {
+  if (!l || favBusy) return;
+  if (!favIds().has(l.id)) {
+    if (packsOf(l).length) return pickPack(l, 'fav');
+    if (l.groupList.length > 1) return pickGroup(l, 'fav');
+    return favSubmit({ items: [{ lesson: l.id }] });
+  }
+  const f = S.fav.find(x => x.id === l.id);
+  const same = f.coursePackAssoc != null ? S.fav.filter(x => x.coursePackAssoc === f.coursePackAssoc) : [f];
+  if (same.length > 1 && !await confirmBox('unfav', same, t('unfavPack'))) return;
+  favCall('cs/fav-remove', { lesson: l.id }, t('unfavOk'));
+}
+const favSubmit = payload => favCall('cs/fav-add', payload, t('favOk'));
+async function favCall(path, payload, okMsg) {
+  favBusy = true;
+  try { await api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ turn: S.turn.id, ...payload }) }); toast(okMsg, 'ok'); }
+  catch (e) { if (e instanceof NeedLogin) { favBusy = false; return showNeedLogin(); } toast(t('failed') + e.message, 'bad'); }
+  favBusy = false;
+  await loadFav();
 }
 
 const LOAD = { timetable: () => loadTimetable(), exams: () => loadExams(), select: () => loadSelect(), student: () => loadStudent() };

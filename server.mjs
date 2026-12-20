@@ -255,6 +255,21 @@ const server = http.createServer(async (req, res) => {
       if (r === 'cs/packs') return send(() => ams.csPacks(Number(q.get('turn'))));
       if (r === 'cs/group-counts') return send(() => ams.csGroupCounts(Number(q.get('lesson'))));
       if (r === 'cs/drop-plan') return send(() => ams.dropPlan(Number(q.get('turn')), Number(q.get('lesson'))));
+      if ((r === 'cs/fav-add' || r === 'cs/fav-remove') && req.method === 'POST') {
+        if (!/application\/json/.test(req.headers['content-type'] || '')) { res.writeHead(415); return res.end(); }
+        const body = await readJson(req).catch(() => null);
+        const turn = Number(body?.turn);
+        if (!turn) return json(res, 400, { error: '参数不对' });
+        if (r === 'cs/fav-add') {
+          const items = Array.isArray(body.items) ? body.items.map(x => ({ lesson: Number(x?.lesson), group: x?.group == null ? null : Number(x.group) })) : null;
+          if (!items?.length || items.some(x => !x.lesson)) return json(res, 400, { error: '参数不对' });
+          console.log(`[ams] 收藏 turn=${turn} items=${JSON.stringify(items)}`);
+          return send(() => ams.csFavAdd(turn, items, body.pack == null ? null : Number(body.pack)));
+        }
+        if (!Number(body.lesson)) return json(res, 400, { error: '参数不对' });
+        console.log(`[ams] 取消收藏 turn=${turn} lesson=${body.lesson}`);
+        return send(() => ams.csFavRemove(turn, Number(body.lesson)));
+      }
       if ((r === 'cs/add' || r === 'cs/drop') && req.method === 'POST') {
         if (!/application\/json/.test(req.headers['content-type'] || '')) { res.writeHead(415); return res.end(); }
         const body = await readJson(req).catch(() => null);
