@@ -164,6 +164,11 @@
   @media (max-width: 900px) { .filters { grid-template-columns: 1fr 1fr; } }
 
   dialog { border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--text); padding: 22px; max-width: 440px; width: calc(100% - 40px); }
+  #pickDlg { max-width: 620px; max-height: calc(100vh - 40px); overflow: auto; }
+  label.opt { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 9px 8px; border-radius: 10px; cursor: pointer; font-size: 13.5px; }
+  label.opt:hover { background: var(--soft); }
+  label.opt input { margin-top: 3px; accent-color: var(--accent); }
+  label.opt select { margin-top: 6px; max-width: 100%; }
   #ttDlg { max-width: 1100px; width: calc(100% - 40px); max-height: calc(100vh - 40px); overflow: auto; }
   dialog::backdrop { background: rgb(0 0 0 / .35); }
   dialog h4 { margin: 0 0 10px; font-size: 16px; }
@@ -221,6 +226,13 @@
   <p class="small" id="dlgN"></p>
   <div class="btns"><button id="dlgNo"></button><button class="primary" id="dlgYes"></button></div>
 </dialog>
+<dialog id="pickDlg">
+  <h4 id="pickT"></h4>
+  <div id="pickBody"></div>
+  <p class="small" id="pickN" style="margin-top:12px"></p>
+  <div class="err" id="pickErr" style="padding:0"></div>
+  <div class="btns"><button id="pickNo"></button><button class="primary" id="pickYes"></button></div>
+</dialog>
 <dialog id="ttDlg"><div id="ttDlgBody"></div></dialog>
 <div id="toast"></div>
 
@@ -246,7 +258,10 @@ const I18N = {
     selected: '已选课程', noSelected: '还没有选课', selTT: '课表', selTTTip: '用课表形式查看已选课程', selTTTitle: '已选课程课表', noTimeCourses: '没有排课时间的课程：', total: n => `共 ${n} 个教学班`, noMatch: '没有符合条件的教学班',
     fCourse: '课程名称 / 代码', fLesson: '教学班代码', fTeacher: '授课教师', fWeek: '上课星期', fDept: '开课院系', fType: '课程类型', fCredit: '学分', fSeat: '仅看有余量', fReset: '重置', noRetake: '没有需要重修的课程', noFav: '收藏夹是空的（收藏请在教务系统里操作）',
     prev: '上一页', next: '下一页', page: (a, b) => `${a} / ${b}`,
-    add: '选课', drop: '退课', already: '已选', inAms: '去教务系统选', complex: '有分组/打包，需在教务系统选', conflict: '可能时间冲突', sameCourse: '已选同课程的其他班',
+    add: '选课', drop: '退课', submit: '确定提交',
+    packTag: '打包课', groupTag: n => `${n} 个分组`, groupN: n => `第 ${n} 组`,
+    pickGroupT: n => `选择「${n}」的分组`, pickGroupHint: '这门课分成几个组上课，请选一个。', needGroup: '请选择分组',
+    pickPackT: '打包选课', needEach: '打包里的每门课都要各选一个教学班', packDrop: s => `这是打包选上的课，会连同 ${s} 一起退掉，确定吗？`, already: '已选', inAms: '去教务系统选', complex: '有分组/打包，需在教务系统选', conflict: '可能时间冲突', sameCourse: '已选同课程的其他班',
     count: (a, b) => `已选 ${a} / ${b}`, notOpen: '现在不在选课时间',
     confirmAddT: '确认选课', confirmDropT: '确认退课',
     confirmAdd: n => `确定要选「${n}」吗？`, confirmDrop: n => `确定要退掉「${n}」吗？`,
@@ -275,7 +290,10 @@ const I18N = {
     selected: 'Selected courses', noSelected: 'No courses selected yet', selTT: 'Timetable', selTTTip: 'View selected courses as a timetable', selTTTitle: 'Selected courses — timetable', noTimeCourses: 'Courses without scheduled times: ', total: n => `${n} classes`, noMatch: 'No matching classes',
     fCourse: 'Course name / code', fLesson: 'Class code', fTeacher: 'Teacher', fWeek: 'Weekday', fDept: 'Department', fType: 'Course type', fCredit: 'Credits', fSeat: 'Seats left only', fReset: 'Reset', noRetake: 'No courses to retake', noFav: 'No favorites (add them in the academic system)',
     prev: 'Prev', next: 'Next', page: (a, b) => `${a} / ${b}`,
-    add: 'Add', drop: 'Drop', already: 'Selected', inAms: 'Enroll in AMS', complex: 'Has groups/packages — enroll in AMS', conflict: 'Possible time clash', sameCourse: 'Another class of this course is selected',
+    add: 'Add', drop: 'Drop', submit: 'Submit',
+    packTag: 'Package', groupTag: n => `${n} groups`, groupN: n => `Group ${n}`,
+    pickGroupT: n => `Choose a group for “${n}”`, pickGroupHint: 'This class is split into groups. Pick one.', needGroup: 'Choose a group',
+    pickPackT: 'Package enrollment', needEach: 'Pick one class for every course in the package', packDrop: s => `This was enrolled as a package; ${s} will all be dropped. Continue?`, already: 'Selected', inAms: 'Enroll in AMS', complex: 'Has groups/packages — enroll in AMS', conflict: 'Possible time clash', sameCourse: 'Another class of this course is selected',
     count: (a, b) => `${a} / ${b} enrolled`, notOpen: 'Enrollment is not open right now',
     confirmAddT: 'Add course', confirmDropT: 'Drop course',
     confirmAdd: n => `Add “${n}”?`, confirmDrop: n => `Drop “${n}”?`,
@@ -515,7 +533,7 @@ async function loadSelect() {
 }
 async function loadTurn() {
   S.lessons = null; S.counts = {}; S.retake = null; S.fav = null; S.slot = null; S.page = 1;
-  S.cfg = await api('cs/config?turn=' + S.turn.id);
+  [S.cfg, S.packs] = await Promise.all([api('cs/config?turn=' + S.turn.id), api('cs/packs?turn=' + S.turn.id).catch(() => [])]);
   if (!S.cfg.tabs.some(x => x.key === S.tab)) S.tab = S.cfg.tabs[0]?.key || 'all';
   renderSelect();
   await Promise.all([
@@ -730,14 +748,13 @@ function renderLessons(el, list, paged) {
     const sel = selIds.has(l.id);
     let btn;
     if (sel) btn = `<span class="tag ok">${esc(t('already'))}</span>`;
-    else if (l.pack || l.groups > 1) btn = `<a class="small" href="https://ams.westlake.edu.cn/student/for-std/course-select" target="_blank" rel="noopener" title="${esc(t('complex'))}">${esc(t('inAms'))} ↗</a>`;
     else btn = `<button class="sm primary" data-add="${l.id}" ${canAdd() ? '' : `disabled title="${esc(t('notOpen'))}"`}>${esc(t('add'))}</button>`;
     return `<div class="lesson">
       <div>
         <div class="n">${esc(LANG === 'en' ? (l.nameEn || l.name) : l.name)}<span class="code">${esc(l.code)}</span></div>
         <div class="m"><span>${esc(L(l.time))}</span></div>
         <div class="m"><span>${esc(l.teachers.map(L).join('、'))}</span><span>${esc(l.credits)} ${esc(t('credits'))}</span><span>${esc(L(l.type))}</span><span>${esc(L(l.dept))}</span>${l.exam?.zh ? `<span>${esc(L(l.exam))}</span>` : ''}${l.lang?.zh ? `<span>${esc(L(l.lang))}</span>` : ''}</div>
-        ${!sel && selCourses.has(l.courseCode) ? `<span class="tag warn">${esc(t('sameCourse'))}</span> ` : ''}${!sel && overlaps(l) ? `<span class="tag warn">${esc(t('conflict'))}</span>` : ''}
+        ${packsOf(l).length ? `<span class="tag">${esc(t('packTag'))}</span> ` : ''}${l.groupList.length > 1 ? `<span class="tag">${esc(t('groupTag')(l.groupList.length))}</span> ` : ''}${!sel && selCourses.has(l.courseCode) ? `<span class="tag warn">${esc(t('sameCourse'))}</span> ` : ''}${!sel && overlaps(l) ? `<span class="tag warn">${esc(t('conflict'))}</span>` : ''}
         ${l.remark ? `<div class="m">${esc(l.remark)}</div>` : ''}
       </div>
       <div class="act">${btn}<span class="cnt ${full ? 'full' : ''}">${n != null ? esc(t('count')(n, l.limit ?? '∞')) : ''}</span></div>
@@ -748,11 +765,11 @@ function renderLessons(el, list, paged) {
 }
 
 // 选课/退课：先弹确认框，用户点确定才真正提交
-function confirmBox(kind, name) {
+function confirmBox(kind, name, raw = false) {
   return new Promise(res => {
     const d = $('dlg');
     $('dlgT').textContent = t(kind === 'add' ? 'confirmAddT' : 'confirmDropT');
-    $('dlgB').textContent = t(kind === 'add' ? 'confirmAdd' : 'confirmDrop')(name);
+    $('dlgB').textContent = raw ? name : t(kind === 'add' ? 'confirmAdd' : 'confirmDrop')(name);
     $('dlgN').textContent = t('confirmNote');
     $('dlgYes').textContent = t('yes'); $('dlgNo').textContent = t('no');
     $('dlgYes').className = kind === 'add' ? 'primary' : 'danger';
@@ -762,15 +779,31 @@ function confirmBox(kind, name) {
     d.showModal(); $('dlgNo').focus();
   });
 }
+const nm = l => LANG === 'en' ? (l.nameEn || l.name) : l.name;
+const packsOf = l => (S.packs || []).filter(p => p.lessons.includes(l.id));
+
+// 选课入口：打包的课先选打包里每门课的教学班；有分组的课先选分组；普通的课直接确认
 async function doAddDrop(kind, l) {
   if (!l || S.busy) return;
-  const name = LANG === 'en' ? (l.nameEn || l.name) : l.name;
-  if (!await confirmBox(kind, name)) return;
+  if (kind === 'drop') return startDrop(l);
+  if (packsOf(l).length) return pickPack(l);
+  if (l.groupList.length > 1) return pickGroup(l);
+  if (!await confirmBox('add', nm(l))) return;
+  submit('add', { items: [{ lesson: l.id }] }, nm(l));
+}
+async function startDrop(l) {
+  let names = [nm(l)];
+  try { const p = await api(`cs/drop-plan?turn=${S.turn.id}&lesson=${l.id}`); if (p.ids.length > 1) names = p.ids.map(id => { const x = S.selected.find(s => s.id === id); return x ? nm(x) : String(id); }); }
+  catch (e) { if (e instanceof NeedLogin) return showNeedLogin(); return toast(t('failed') + e.message, 'bad'); }
+  if (!await confirmBox('drop', names.length > 1 ? t('packDrop')(names.join('、')) : names[0], names.length > 1)) return;
+  submit('drop', { lesson: l.id }, names.join('、'));
+}
+async function submit(kind, payload, label) {
   S.busy = true; toast(t('working'));
   document.querySelectorAll('[data-add],[data-drop]').forEach(b => b.disabled = true);
   try {
-    const r = await api('cs/' + kind, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ turn: S.turn.id, lesson: l.id }) });
-    if (r.success) toast(t(kind === 'add' ? 'addOk' : 'dropOk')(name), 'ok');
+    const r = await api('cs/' + kind, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ turn: S.turn.id, ...payload }) });
+    if (r.success) toast(t(kind === 'add' ? 'addOk' : 'dropOk')(label), 'ok');
     else if (r.pending) toast(t('pending'));
     else toast(t('failed') + (LANG === 'en' ? (r.messageEn || r.message) : r.message), 'bad');
   } catch (e) {
@@ -780,6 +813,75 @@ async function doAddDrop(kind, l) {
   S.busy = false;
   await Promise.all([loadSelected(), loadCounts()]);
   if ($('ttDlg').open) drawSelTT();
+}
+
+// 通用的“选择 + 确认”弹窗：draw(body) 画内容，read() 返回要提交的数据或错误文字
+function pickBox(title, draw, read) {
+  return new Promise(res => {
+    const d = $('pickDlg');
+    $('pickT').textContent = title; $('pickN').textContent = t('confirmNote'); $('pickErr').textContent = '';
+    $('pickYes').textContent = t('submit'); $('pickNo').textContent = t('no');
+    draw($('pickBody'));
+    $('pickYes').onclick = () => { const r = read(); if (typeof r === 'string') { $('pickErr').textContent = r; return; } d.close(); res(r); };
+    $('pickNo').onclick = () => { d.close(); res(null); };
+    d.onclose = () => res(null);
+    d.showModal();
+  });
+}
+const cntTxt = (n, lim) => n == null ? '' : t('count')(n, lim ?? '∞');
+async function pickGroup(l) {
+  let counts = {};
+  const draw = body => {
+    body.innerHTML = `<p class="muted small" style="margin:0 0 8px">${esc(t('pickGroupHint'))}</p>` + l.groupList.map((g, i) => `
+      <label class="opt"><input type="radio" name="grp" value="${g.id}" ${i === 0 ? '' : ''}>
+        <span><b>${esc(g.name || t('groupN')(i + 1))}</b><br><span class="muted small">${esc(L(g.time))}</span></span>
+        <span class="cnt" data-gc="${g.id}">${esc(cntTxt(counts[g.id], g.limit))}</span></label>`).join('');
+  };
+  api('cs/group-counts?lesson=' + l.id).then(c => { counts = c; document.querySelectorAll('[data-gc]').forEach(el => { const g = l.groupList.find(x => x.id === Number(el.dataset.gc)); el.textContent = cntTxt(counts[g.id], g.limit); }); }).catch(() => {});
+  const r = await pickBox(t('pickGroupT')(nm(l)), draw, () => { const v = document.querySelector('input[name=grp]:checked'); return v ? { group: Number(v.value) } : t('needGroup'); });
+  if (r) submit('add', { items: [{ lesson: l.id, group: r.group }] }, nm(l));
+}
+async function pickPack(l) {
+  const packs = packsOf(l); let pack = packs[0];
+  const byId = new Map((S.lessons || []).map(x => [x.id, x]));
+  const selIds = new Set(S.selected.map(x => x.id));
+  const choice = {};   // courseCode -> { lesson, group }
+  const coursesOf = p => { const m = new Map(); for (const id of p.lessons) { const x = byId.get(id); if (!x) continue; if (!m.has(x.courseCode)) m.set(x.courseCode, []); m.get(x.courseCode).push(x); } return [...m.entries()]; };
+  const defaults = p => {
+    for (const k in choice) delete choice[k];
+    for (const [code, ls] of coursesOf(p)) {
+      const pick = ls.find(x => x.id === l.id) || ls.find(x => selIds.has(x.id)) || (ls.length === 1 ? ls[0] : null);
+      if (pick) choice[code] = { lesson: pick.id, group: pick.groupList.length > 1 ? null : (pick.groupList[0]?.id ?? null) };
+    }
+  };
+  defaults(pack);
+  const draw = body => {
+    body.innerHTML = (packs.length > 1 ? `<div class="ctabs">${packs.map(p => `<button class="${p === pack ? 'on' : ''}" data-pk="${p.id}">${esc(LANG === 'en' ? (p.en || p.zh) : p.zh)}</button>`).join('')}</div>` : `<p class="muted small" style="margin:0 0 8px">${esc(LANG === 'en' ? (pack.en || pack.zh) : pack.zh)}</p>`) +
+      coursesOf(pack).map(([code, ls]) => `<h4 class="grp">${esc(nm(ls[0]))} <span class="faint small">${esc(code)} · ${esc(ls[0].credits)} ${esc(t('credits'))}</span></h4>` + ls.map(x => {
+        const on = choice[code]?.lesson === x.id;
+        return `<label class="opt"><input type="radio" name="pk-${esc(code)}" value="${x.id}" ${on ? 'checked' : ''}>
+          <span><b>${esc(x.code)}</b> ${selIds.has(x.id) ? `<span class="tag ok">${esc(t('already'))}</span>` : ''}<br>
+            <span class="muted small">${esc(L(x.time))}${x.teachers.length ? ' · ' + esc(x.teachers.map(L).join('、')) : ''}</span>
+            ${on && x.groupList.length > 1 ? `<br><select data-grp="${esc(code)}"><option value="">${esc(t('needGroup'))}</option>${x.groupList.map((g, i) => `<option value="${g.id}" ${choice[code].group === g.id ? 'selected' : ''}>${esc((g.name || t('groupN')(i + 1)) + ' · ' + L(g.time))}</option>`).join('')}</select>` : ''}</span>
+          <span class="cnt">${esc(cntTxt(S.counts[x.id], x.limit))}</span></label>`;
+      }).join('')).join('');
+    body.querySelectorAll('[data-pk]').forEach(b => b.onclick = e => { e.preventDefault(); pack = packs.find(p => p.id === Number(b.dataset.pk)); defaults(pack); draw(body); });
+    body.querySelectorAll('input[type=radio]').forEach(r => r.onchange = () => {
+      const code = r.name.slice(3), x = byId.get(Number(r.value));
+      choice[code] = { lesson: x.id, group: x.groupList.length > 1 ? null : (x.groupList[0]?.id ?? null) }; draw(body);
+    });
+    body.querySelectorAll('[data-grp]').forEach(sel => sel.onchange = () => { choice[sel.dataset.grp].group = sel.value ? Number(sel.value) : null; });
+  };
+  const read = () => {
+    const courses = coursesOf(pack);
+    for (const [code, ls] of courses) {
+      const c = choice[code]; if (!c) return t('needEach');
+      if (byId.get(c.lesson).groupList.length > 1 && !c.group) return t('needGroup');
+    }
+    return { pack: pack.id, items: courses.map(([code]) => choice[code]) };
+  };
+  const r = await pickBox(t('pickPackT'), draw, read);
+  if (r) submit('add', r, r.items.map(it => nm(byId.get(it.lesson))).join('、'));
 }
 
 const LOAD = { timetable: () => loadTimetable(), exams: () => loadExams(), select: () => loadSelect(), student: () => loadStudent() };

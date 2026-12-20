@@ -263,7 +263,8 @@ export class Ams {
       exam: { zh: l.examMode?.nameZh, en: l.examMode?.nameEn }, lang: { zh: l.teachLang?.nameZh, en: l.teachLang?.nameEn },
       time: { zh: l.dateTimePlace?.textZh || '', en: l.dateTimePlace?.textEn || '' }, limit: l.limitCount, campus: l.campus?.nameZh,
       remark: l.selectionRemark || l.scheduleRemark || null,
-      groups: g.length, groupId: (g.find(x => x.default_ || x.default) || g[0])?.id ?? null, pack: !!l.coursePack,
+      groups: g.length, pack: !!l.coursePack, coursePackAssoc: l.coursePackAssoc ?? null,
+      groupList: [...g].sort((a, b) => (a.no ?? 0) - (b.no ?? 0)).map(x => ({ id: x.id, no: x.no, name: x.name, limit: x.limitCount, time: { zh: x.dateTimePlace?.textZh || '', en: x.dateTimePlace?.textEn || '' } })),
       schedules: g.flatMap(x => x.schedules || []).map(s => ({ weekday: s.weekday, start: s.startUnit, end: s.endUnit })),
     };
   }
@@ -332,27 +333,113 @@ export class Ams {
   }
 
   // 选课 / 退课：提交请求后轮询结果（和教务系统自己的页面一样的流程）
-  async csAddDrop(kind, turnId, lessonId) {
+  // 这一轮可选的“打包”：同一包里的每门课都要各选一个教学班，一起提交
+  async csPacks(turnId) {
+    this._packs = this._packs || new Map();
+    const c = this._packs.get(Number(turnId));
+    if (c && Date.now() - c.at < 10 * 60e3) return c.data;
+    const sel = await this.turnSelect(turnId).catch(() => null);
+    const data = sel?.packCourseSelect === false ? [] : (await this.cs(`/addable-course-packs/${turnId}`) || [])
+      .map(p => ({ id: p.id, zh: p.nameZh, en: p.nameEn, lessons: (p.lessonAssocs || []).map(Number) }));
+    this._packs.set(Number(turnId), { at: Date.now(), data });
+    return data;
+  }
+
+  // 分组的已选人数
+  async csGroupCounts(lessonId) {
+    const d = await this.cs(`/schedule-group-std-count/${Number(lessonId)}`);
+    return Object.fromEntries((d || []).map(x => [x.id, x.stdCount]));
+  }
+
+  throttle_() {
     const now = Date.now();
     if (this._lastAddDrop && now - this._lastAddDrop < 2000) throw new Error('操作太快了，请稍等两秒再试');
     this._lastAddDrop = now;
+  }
+
+  // 预检（和教务系统页面一样：打包选课、退课前先问一下能不能）
+  async predicate_(path, body) {
     const sid = await this.studentId();
-    let requestId;
-    if (kind === 'add') {
-      const { lessons } = await this.cs(`/query-lesson/${sid}/${turnId}`, { turnId: Number(turnId), studentId: sid, semesterId: await this.semIdForTurn(turnId), ids: [Number(lessonId)], pageNo: null, pageSize: null });
-      const l = lessons?.find(x => x.id === Number(lessonId));
-      if (!l) throw new Error('找不到这个教学班');
-      if (l.coursePack || (l.scheduleGroups || []).length > 1) { const e = new Error('这门课需要选分组或打包选课，请到教务系统里选'); e.code = 'complex'; throw e; }
-      const g = (l.scheduleGroups || [])[0];
-      requestId = await this.cs('/add-request', { studentAssoc: sid, courseSelectTurnAssoc: Number(turnId), requestMiddleDtos: [{ lessonAssoc: Number(lessonId), virtualCost: 0, scheduleGroupAssoc: g?.id ?? null }], coursePackAssoc: null });
-    } else {
-      requestId = await this.cs('/drop-request', { studentAssoc: sid, courseSelectTurnAssoc: Number(turnId), lessonAssocs: [Number(lessonId)], coursePackAssoc: null });
+    const requestId = await this.cs(path, body);
+    for (let i = 0; i < 20; i++) {
+      await sleep(i < 5 ? 300 : 800);
+      const r = await this.cs(`/predicate-response/${sid}/${requestId}`);
+      if (!r) continue;
+      if (!r.success || !r.result) throw new Error(r.errorMessage?.textZh || '教务系统预检失败');
+      const messages = {};
+      for (const [id, m] of Object.entries(r.result)) if (m) messages[id] = m;
+      return messages;
     }
+    throw new Error('教务系统预检没有返回结果，请稍后再试');
+  }
+
+  async waitResult_(requestId) {
+    const sid = await this.studentId();
     for (let i = 0; i < 20; i++) {
       await sleep(i < 5 ? 400 : 1000);
       const r = await this.cs(`/add-drop-response/${sid}/${requestId}`);
       if (r) return { success: !!r.success, message: r.success ? null : (r.errorMessage?.textZh || r.errorMessage?.text || '失败'), messageEn: r.success ? null : (r.errorMessage?.textEn || null) };
     }
     return { success: false, pending: true, message: '教务系统还没给出结果，请稍后刷新已选课程确认' };
+  }
+
+  // 选课。items: [{ lesson, group }]；pack: 打包编号（打包选课时每门课各一个教学班）
+  async csAdd(turnId, items, packId = null) {
+    turnId = Number(turnId);
+    const sid = await this.studentId();
+    const all = new Map((await this.csLessons(turnId)).map(l => [l.id, l]));
+    const packs = await this.csPacks(turnId);
+    if (!Array.isArray(items) || !items.length || items.length > 10) throw new Error('参数不对');
+    const dtos = items.map(it => {
+      const l = all.get(Number(it.lesson));
+      if (!l) throw new Error('找不到这个教学班');
+      let g = l.groupList.length > 1 ? l.groupList.find(x => x.id === Number(it.group)) : l.groupList[0];
+      if (l.groupList.length > 1 && !g) throw new Error(`「${l.name}」需要先选一个分组`);
+      return { l, dto: { lessonAssoc: l.id, virtualCost: 0, scheduleGroupAssoc: g?.id ?? null } };
+    });
+    let pack = null;
+    if (packId != null) {
+      pack = packs.find(p => p.id === Number(packId));
+      if (!pack) throw new Error('这个打包不存在或不可选');
+      const courses = new Set(pack.lessons.map(id => all.get(id)?.courseCode).filter(Boolean));
+      const picked = dtos.map(d => d.l.courseCode);
+      if (dtos.some(d => !pack.lessons.includes(d.l.id))) throw new Error('所选教学班不属于这个打包');
+      if (new Set(picked).size !== picked.length || picked.length !== courses.size) throw new Error('打包里的每门课都要各选一个教学班');
+      for (const d of dtos) Object.assign(d.dto, { id: d.l.id, coursePackAssoc: pack.id });
+    } else if (dtos.length !== 1) throw new Error('参数不对');
+    else if (packs.some(p => p.lessons.includes(dtos[0].l.id))) { const e = new Error('这门课要和同一打包里的课一起选'); e.code = 'need_pack'; throw e; }
+
+    this.throttle_();
+    const body = { studentAssoc: sid, courseSelectTurnAssoc: turnId, requestMiddleDtos: dtos.map(d => d.dto), coursePackAssoc: pack?.id ?? null };
+    if (pack) {
+      const msgs = await this.predicate_('/add-predicate', body);
+      const bad = Object.values(msgs).find(m => m.text !== 'ATTEND');
+      if (bad) return { success: false, message: bad.textZh || bad.text, messageEn: bad.textEn || null };
+      if (Object.keys(msgs).length) return { success: false, message: '和已选课程时间冲突，需要在教务系统里确认“冲突免听”后才能选', messageEn: 'Time clash: confirm “attend exemption” in the academic system to enroll.' };
+    }
+    return this.waitResult_(await this.cs('/add-request', body));
+  }
+
+  // 退课。打包选上的课会连同同一打包里的其他课一起退（和教务系统一样）
+  async dropPlan(turnId, lessonId) {
+    const selected = await this.csSelected(turnId);
+    const l = selected.find(x => x.id === Number(lessonId));
+    if (!l) throw new Error('这门课不在已选课程里');
+    const pack = (await this.csPacks(turnId)).find(p => p.lessons.includes(l.id));
+    if (!pack) return { ids: [l.id], pack: null, names: [l.name] };
+    const same = selected.filter(x => pack.lessons.includes(x.id) && (x.coursePackAssoc ?? null) === (l.coursePackAssoc ?? null));
+    return { ids: same.map(x => x.id), pack: pack.id, names: same.map(x => x.name) };
+  }
+
+  async csDrop(turnId, lessonId) {
+    turnId = Number(turnId);
+    const sid = await this.studentId();
+    const plan = await this.dropPlan(turnId, lessonId);
+    this.throttle_();
+    const msgs = await this.predicate_('/drop-predicate', { studentAssoc: sid, courseSelectTurnAssoc: turnId, lessonAssocSet: plan.ids });
+    const vals = Object.values(msgs);
+    if (vals.some(m => m.textZh === 'CONFIRM_MIDTERM_RETAKE')) return { success: false, message: '这门课退课需要确认期中重修事项，请到教务系统里退', messageEn: 'Dropping this needs a midterm-retake confirmation; please drop it in the academic system.' };
+    if (vals.length) return { success: false, message: vals[0].textZh || vals[0].text, messageEn: vals[0].textEn || null };
+    return this.waitResult_(await this.cs('/drop-request', { studentAssoc: sid, courseSelectTurnAssoc: turnId, lessonAssocs: plan.ids, coursePackAssoc: plan.pack }));
   }
 }

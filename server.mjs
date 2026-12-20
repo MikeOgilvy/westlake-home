@@ -252,13 +252,25 @@ const server = http.createServer(async (req, res) => {
       if (r === 'cs/retake') return send(() => ams.csRetake(Number(q.get('turn'))));
       if (r === 'cs/favorites') return send(() => ams.csFavorites(Number(q.get('turn'))));
       if (r === 'cs/counts') return send(() => ams.csCounts(Number(q.get('turn'))));
+      if (r === 'cs/packs') return send(() => ams.csPacks(Number(q.get('turn'))));
+      if (r === 'cs/group-counts') return send(() => ams.csGroupCounts(Number(q.get('lesson'))));
+      if (r === 'cs/drop-plan') return send(() => ams.dropPlan(Number(q.get('turn')), Number(q.get('lesson'))));
       if ((r === 'cs/add' || r === 'cs/drop') && req.method === 'POST') {
         if (!/application\/json/.test(req.headers['content-type'] || '')) { res.writeHead(415); return res.end(); }
         const body = await readJson(req).catch(() => null);
-        const turn = Number(body?.turn), lesson = Number(body?.lesson);
-        if (!turn || !lesson) return json(res, 400, { error: '参数不对' });
-        console.log(`[ams] ${r === 'cs/add' ? '选课' : '退课'} turn=${turn} lesson=${lesson}`);
-        return send(async () => { const out = await ams.csAddDrop(r === 'cs/add' ? 'add' : 'drop', turn, lesson); console.log('[ams] 结果', JSON.stringify(out)); return out; });
+        const turn = Number(body?.turn);
+        if (!turn) return json(res, 400, { error: '参数不对' });
+        if (r === 'cs/add') {
+          const items = Array.isArray(body.items) ? body.items.map(x => ({ lesson: Number(x?.lesson), group: x?.group == null ? null : Number(x.group) })) : null;
+          if (!items?.length || items.some(x => !x.lesson)) return json(res, 400, { error: '参数不对' });
+          const pack = body.pack == null ? null : Number(body.pack);
+          console.log(`[ams] 选课 turn=${turn} pack=${pack} items=${JSON.stringify(items)}`);
+          return send(async () => { const out = await ams.csAdd(turn, items, pack); console.log('[ams] 结果', JSON.stringify(out)); return out; });
+        }
+        const lesson = Number(body.lesson);
+        if (!lesson) return json(res, 400, { error: '参数不对' });
+        console.log(`[ams] 退课 turn=${turn} lesson=${lesson}`);
+        return send(async () => { const out = await ams.csDrop(turn, lesson); console.log('[ams] 结果', JSON.stringify(out)); return out; });
       }
       return json(res, 404, { error: 'not found' });
     }
