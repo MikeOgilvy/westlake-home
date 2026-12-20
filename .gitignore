@@ -5,6 +5,7 @@ public/img/favicon.ico
 # 会话等本地数据（默认在系统的应用数据目录，这里防止误放进仓库）
 session.json
 sso.json
+ams.json
 portal-auth-url.json
 data/
 
