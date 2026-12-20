@@ -19,7 +19,11 @@ No more waiting for my.westlake.edu.cn to load: your profile, balances, workflow
 
 [简体中文](README.md) · English
 
+**[▶ Try the demo · No sign-in required](https://mikeogilvy.github.io/westlake-home/)**
+
 </div>
+
+Complete a task, register for an event, or search for “repair” to try Campus Services. The demo uses fictional data and never connects to university systems. Reload the page or select **Reset** to restore the sample data.
 
 > [!IMPORTANT]
 > **This is an unofficial project**, not affiliated with Westlake University or its Office of Information Technology. It relies on the portal's undocumented internal APIs, which may change at any time. **Use it only with your own account, for yourself.**
