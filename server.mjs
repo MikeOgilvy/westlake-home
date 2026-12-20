@@ -247,8 +247,11 @@ const server = http.createServer(async (req, res) => {
       if (r === 'exams') return send(() => amsCached('exams', () => ams.exams(), q.has('refresh')));
       if (r === 'cs/turns') return send(() => ams.csTurns());
       if (r === 'cs/selected') return send(() => ams.csSelected(Number(q.get('turn'))));
-      if (r === 'cs/query') return send(() => ams.csQuery(Number(q.get('turn')), { keyword: (q.get('q') || '').slice(0, 60), page: Math.max(1, Number(q.get('page')) || 1), size: 20 }));
-      if (r === 'cs/count') return send(() => ams.csCount((q.get('ids') || '').split(',').filter(x => /^\d+$/.test(x)).slice(0, 100)));
+      if (r === 'cs/lessons') return send(() => ams.csLessons(Number(q.get('turn'))));
+      if (r === 'cs/config') return send(() => ams.csConfig(Number(q.get('turn'))));
+      if (r === 'cs/retake') return send(() => ams.csRetake(Number(q.get('turn'))));
+      if (r === 'cs/favorites') return send(() => ams.csFavorites(Number(q.get('turn'))));
+      if (r === 'cs/counts') return send(() => ams.csCounts(Number(q.get('turn'))));
       if ((r === 'cs/add' || r === 'cs/drop') && req.method === 'POST') {
         if (!/application\/json/.test(req.headers['content-type'] || '')) { res.writeHead(415); return res.end(); }
         const body = await readJson(req).catch(() => null);

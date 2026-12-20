@@ -150,6 +150,29 @@
   .sel .m { color: var(--muted); font-size: 12px; grid-column: 1; }
   .sel button { grid-row: 1 / span 2; grid-column: 2; }
 
+  .ctabs { display: flex; gap: 4px; margin: -4px 0 12px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+  .ctabs button { border: 0; border-radius: 0; background: none; padding: 7px 12px; color: var(--muted); font-weight: 550; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .ctabs button.on { color: var(--accent); border-bottom-color: var(--accent); }
+  .filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; align-items: center; }
+  .filters input[type=search], .filters select { width: 100%; min-width: 0; }
+  .filters .credit { display: flex; align-items: center; gap: 4px; color: var(--muted); }
+  .filters .credit input { width: 100%; min-width: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); outline: none; }
+  .filters .chk { display: flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--muted); cursor: pointer; }
+  .filters #fReset { justify-self: start; }
+  .pick { display: grid; grid-template-columns: 46px repeat(var(--days), minmax(0, 1fr)); gap: 3px; }
+  .pick .hd { text-align: center; font-size: 12.5px; color: var(--muted); font-weight: 600; padding-bottom: 4px; }
+  .pick .un { font-size: 12px; color: var(--muted); font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .pick .un small { font-size: 10.5px; color: var(--faint); font-weight: 500; }
+  .pick .cell { height: 38px; padding: 2px 4px; border-radius: 7px; background: var(--soft); border: 1px solid transparent; font-size: 11px; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.2; }
+  .pick .cell span { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .pick .cell b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .pick .cell.mine { background: color-mix(in srgb, var(--accent) 18%, var(--card)); }
+  .pick .cell.on { border-color: var(--accent); }
+  .pick .cell:disabled { opacity: .35; }
+  h4.grp { margin: 14px 0 4px; font-size: 14px; }
+  h4.grp:first-child { margin-top: 0; }
+  @media (max-width: 900px) { .filters { grid-template-columns: 1fr 1fr; } }
+
   dialog { border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--text); padding: 22px; max-width: 440px; width: calc(100% - 40px); }
   dialog::backdrop { background: rgb(0 0 0 / .35); }
   dialog h4 { margin: 0 0 10px; font-size: 16px; }
@@ -228,7 +251,9 @@ const I18N = {
     studentNote: '只显示学业相关信息；证件号、联系方式、家庭信息等不在这里展示。',
     noTurn: '现在没有开放的选课轮次', selectTime: '选课时间', dropTime: '退课时间', endsIn: '距离结束', startsIn: '距离开始', ended: '已结束',
     d: '天', h: '时', m: '分', bulletin: '选课公告', rules: '选课规则',
-    selected: '已选课程', noSelected: '还没有选课', search: '搜课程名、课程代码或老师…', searchBtn: '搜索', total: n => `共 ${n} 个教学班`,
+    selected: '已选课程', noSelected: '还没有选课', total: n => `共 ${n} 个教学班`, noMatch: '没有符合条件的教学班',
+    fCourse: '课程名称 / 代码', fLesson: '教学班代码', fTeacher: '授课教师', fWeek: '上课星期', fDept: '开课院系', fType: '课程类型', fCredit: '学分', fSeat: '仅看有余量', fReset: '重置',
+    tableHint: '点课表里的一格，看这个时段开的课；格子里的数字是可选教学班数，深色格是你已选的课。', noRetake: '没有需要重修的课程', noFav: '收藏夹是空的（收藏请在教务系统里操作）',
     prev: '上一页', next: '下一页', page: (a, b) => `${a} / ${b}`,
     add: '选课', drop: '退课', already: '已选', inAms: '去教务系统选', complex: '有分组/打包，需在教务系统选', conflict: '可能时间冲突', sameCourse: '已选同课程的其他班',
     count: (a, b) => `已选 ${a} / ${b}`, notOpen: '现在不在选课时间',
@@ -255,7 +280,9 @@ const I18N = {
     studentNote: 'Only academic fields are shown; ID numbers, contact details and family information are not displayed here.',
     noTurn: 'No enrollment round is open right now', selectTime: 'Add', dropTime: 'Drop', endsIn: 'Ends in', startsIn: 'Starts in', ended: 'Ended',
     d: 'd', h: 'h', m: 'm', bulletin: 'Announcement', rules: 'Rules',
-    selected: 'Selected courses', noSelected: 'No courses selected yet', search: 'Search course name, code or teacher…', searchBtn: 'Search', total: n => `${n} classes`,
+    selected: 'Selected courses', noSelected: 'No courses selected yet', total: n => `${n} classes`, noMatch: 'No matching classes',
+    fCourse: 'Course name / code', fLesson: 'Class code', fTeacher: 'Teacher', fWeek: 'Weekday', fDept: 'Department', fType: 'Course type', fCredit: 'Credits', fSeat: 'Seats left only', fReset: 'Reset',
+    tableHint: 'Click a cell to see the classes in that period. The number is how many classes are offered; shaded cells are your selected courses.', noRetake: 'No courses to retake', noFav: 'No favorites (add them in the academic system)',
     prev: 'Prev', next: 'Next', page: (a, b) => `${a} / ${b}`,
     add: 'Add', drop: 'Drop', already: 'Selected', inAms: 'Enroll in AMS', complex: 'Has groups/packages — enroll in AMS', conflict: 'Possible time clash', sameCourse: 'Another class of this course is selected',
     count: (a, b) => `${a} / ${b} enrolled`, notOpen: 'Enrollment is not open right now',
@@ -469,19 +496,32 @@ function renderStudent() {
 }
 
 // ================= 选课 =================
-const S = { turns: null, turn: null, selected: [], q: '', page: 1, result: null, counts: {}, busy: false };
+// 教务系统的时间都是北京时间，不管这台电脑在哪个时区都按 +08:00 解析
+const bj = s => new Date(s.replace(' ', 'T') + '+08:00');
+const S = { turns: null, turn: null, cfg: null, selected: [], lessons: null, counts: {}, busy: false,
+            tab: 'all', f: { course: '', lesson: '', teacher: '', week: '', dept: '', type: '', cmin: '', cmax: '', hasSeat: false }, page: 1,
+            slot: null, retake: null, fav: null };
 async function loadSelect() {
   const el = $('p-select'); el.innerHTML = `<div class="card">${skel(4)}</div>`;
   try {
     S.turns = await api('cs/turns');
     S.turn = S.turns.find(x => x.id === S.turn?.id) || S.turns[0] || null;
     if (!S.turn) { el.innerHTML = `<div class="card"><div class="empty">${esc(t('noTurn'))}</div></div>`; return; }
-    renderSelect();
-    await Promise.all([loadSelected(), query(1)]);
+    await loadTurn();
   } catch (e) { if (e instanceof NeedLogin) return showNeedLogin(); el.innerHTML = `<div class="card"><div class="err">${esc(t('loadFail') + e.message)}</div></div>`; }
 }
-// 教务系统的时间都是北京时间，不管这台电脑在哪个时区都按 +08:00 解析
-const bj = s => new Date(s.replace(' ', 'T') + '+08:00');
+async function loadTurn() {
+  S.lessons = null; S.counts = {}; S.retake = null; S.fav = null; S.slot = null; S.page = 1;
+  S.cfg = await api('cs/config?turn=' + S.turn.id);
+  if (!S.cfg.tabs.some(x => x.key === S.tab)) S.tab = S.cfg.tabs[0]?.key || 'all';
+  renderSelect();
+  await Promise.all([
+    loadSelected(),
+    api('cs/lessons?turn=' + S.turn.id).then(l => { S.lessons = l; renderTab(); }),
+    loadCounts(),
+  ]).catch(e => { if (e instanceof NeedLogin) return showNeedLogin(); const c = $('csBody'); if (c) c.innerHTML = `<div class="err">${esc(t('loadFail') + e.message)}</div>`; });
+}
+async function loadCounts() { const c = await api('cs/counts?turn=' + S.turn.id).catch(() => null); if (c) { S.counts = c; renderTab(); } }
 const inRange = r => { if (!r) return false; const n = Date.now(); return n >= bj(r.startDateTime) && n <= bj(r.endDateTime); };
 const canAdd = () => inRange(S.turn?.select);
 const canDrop = () => inRange(S.turn?.drop);
@@ -511,22 +551,123 @@ function renderSelect() {
     </div>
     <div class="sgrid">
       <div class="card">
-        <h3><input type="search" id="csQ" placeholder="${esc(t('search'))}" value="${esc(S.q)}" style="flex:1;min-width:200px">
-          <button class="sm" id="csGo">${esc(t('searchBtn'))}</button></h3>
-        <div id="csList">${skel(6)}</div>
+        <div class="ctabs" id="csTabs"></div>
+        <div id="csBody">${skel(6)}</div>
       </div>
       <div class="card side" id="csSel">${skel(4)}</div>
     </div>`;
-  if ($('turnSel')) $('turnSel').onchange = e => { S.turn = S.turns.find(x => x.id === Number(e.target.value)); S.page = 1; renderSelect(); loadSelected(); query(1); };
-  const go = () => { S.q = $('csQ').value.trim(); query(1); };
-  $('csGo').onclick = go;
-  $('csQ').onkeydown = e => { if (e.key === 'Enter') go(); };
-  renderSelected(); if (S.result) renderResult();
+  if ($('turnSel')) $('turnSel').onchange = e => { S.turn = S.turns.find(x => x.id === Number(e.target.value)); loadTurn(); };
+  renderSelected(); renderTab();
 }
 setInterval(() => { const c = $('cd'); if (c && page === 'select') c.innerHTML = countdown(); }, 30e3);
 
+// ---------- 分类标签 ----------
+function renderTab() {
+  const tabsEl = $('csTabs'); if (!tabsEl || !S.cfg) return;
+  tabsEl.innerHTML = S.cfg.tabs.map(x => `<button class="${x.key === S.tab ? 'on' : ''}" data-tab="${x.key}">${esc(LANG === 'en' ? x.en : x.zh)}</button>`).join('');
+  tabsEl.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.page = 1; renderTab(); });
+  const body = $('csBody');
+  if (S.tab === 'all') return renderAll(body);
+  if (S.tab === 'table') return renderByTable(body);
+  if (S.tab === 'retake') return renderRetake(body);
+  if (S.tab === 'fav') return renderFav(body);
+}
+
+// 全部课程：和教务系统一样的筛选项，输入即筛
+const norm = s => String(s ?? '').toLowerCase().replace(/\s+/g, '');
+const has = (vals, q) => !q || vals.some(v => norm(v).includes(q));
+function filtered() {
+  const f = S.f, qc = norm(f.course), ql = norm(f.lesson), qt = norm(f.teacher);
+  return (S.lessons || []).filter(l =>
+    has([l.name, l.nameEn, l.courseCode], qc) &&
+    has([l.code], ql) &&
+    has(l.teachers.flatMap(x => [x.zh, x.en]), qt) &&
+    (!f.week || l.schedules.some(s => s.weekday === Number(f.week))) &&
+    (!f.dept || String(l.dept?.id) === f.dept) &&
+    (!f.type || String(l.type?.id) === f.type) &&
+    (f.cmin === '' || Number(l.credits) >= Number(f.cmin)) &&
+    (f.cmax === '' || Number(l.credits) <= Number(f.cmax)) &&
+    (!f.hasSeat || !l.limit || (S.counts[l.id] ?? 0) < l.limit));
+}
+function renderAll(body) {
+  const f = S.f, o = a => a.map(x => `<option value="${x.id}">${esc(LANG === 'en' ? x.en : x.zh)}</option>`).join('');
+  if (!$('fCourse')) {
+    body.innerHTML = `<div class="filters">
+        <input type="search" id="fCourse" placeholder="${esc(t('fCourse'))}">
+        <input type="search" id="fLesson" placeholder="${esc(t('fLesson'))}">
+        <input type="search" id="fTeacher" placeholder="${esc(t('fTeacher'))}">
+        <select id="fWeek"><option value="">${esc(t('fWeek'))}</option>${t('days').map((d, i) => `<option value="${i + 1}">${esc(d)}</option>`).join('')}</select>
+        <select id="fDept"><option value="">${esc(t('fDept'))}</option>${o(S.cfg.depts)}</select>
+        <select id="fType"><option value="">${esc(t('fType'))}</option>${o(S.cfg.courseTypes)}</select>
+        <span class="credit"><input type="number" id="fCmin" min="0" step="0.5" placeholder="${esc(t('fCredit'))}"> – <input type="number" id="fCmax" min="0" step="0.5"></span>
+        <label class="chk"><input type="checkbox" id="fSeat"> ${esc(t('fSeat'))}</label>
+        <button class="sm" id="fReset">${esc(t('fReset'))}</button>
+      </div><div id="csList"></div>`;
+    const map = { fCourse: 'course', fLesson: 'lesson', fTeacher: 'teacher', fWeek: 'week', fDept: 'dept', fType: 'type', fCmin: 'cmin', fCmax: 'cmax' };
+    for (const [id, k] of Object.entries(map)) { const el = $(id); el.value = f[k]; el.oninput = () => { f[k] = el.value.trim(); S.page = 1; drawList(); }; }
+    $('fSeat').checked = f.hasSeat; $('fSeat').onchange = e => { f.hasSeat = e.target.checked; S.page = 1; drawList(); };
+    $('fReset').onclick = () => { S.f = { course: '', lesson: '', teacher: '', week: '', dept: '', type: '', cmin: '', cmax: '', hasSeat: false }; S.page = 1; body.innerHTML = ''; renderAll(body); };
+  }
+  drawList();
+}
+function drawList() {
+  const el = $('csList'); if (!el) return;
+  if (!S.lessons) { el.innerHTML = skel(6); return; }
+  renderLessons(el, filtered(), true);
+}
+
+// 课表选课：点课表里的一格，列出这一时段开的课
+function renderByTable(body) {
+  if (!S.lessons) { body.innerHTML = skel(6); return; }
+  const units = S.cfg.units.length ? S.cfg.units : Array.from({ length: 13 }, (_, i) => ({ n: i + 1 }));
+  const days = S.lessons.some(l => l.schedules.some(s => s.weekday === 7)) ? 7 : S.lessons.some(l => l.schedules.some(s => s.weekday === 6)) ? 6 : 5;
+  const at = (list, d, u) => list.filter(l => l.schedules.some(s => s.weekday === d && s.start <= u && u <= s.end));
+  let h = `<p class="muted small" style="margin:0 0 8px">${esc(t('tableHint'))}</p><div class="pick" style="--days:${days}"><div></div>${t('days').slice(0, days).map(d => `<div class="hd">${esc(d)}</div>`).join('')}`;
+  for (const u of units) {
+    h += `<div class="un">${u.n}${u.s ? `<small>${esc(u.s)}</small>` : ''}</div>`;
+    for (let d = 1; d <= days; d++) {
+      const mine = at(S.selected, d, u.n), n = at(S.lessons, d, u.n).length;
+      const on = S.slot && S.slot.d === d && S.slot.u === u.n;
+      h += `<button class="cell ${mine.length ? 'mine' : ''} ${on ? 'on' : ''}" data-d="${d}" data-u="${u.n}" ${n ? '' : 'disabled'} title="${esc(mine.map(l => l.name).join('\n'))}">${mine.length ? `<b>${esc(mine[0].name)}</b>` : ''}${n ? `<span>${n}</span>` : ''}</button>`;
+    }
+  }
+  h += `</div><div id="csList" style="margin-top:12px"></div>`;
+  body.innerHTML = h;
+  body.querySelectorAll('.cell').forEach(b => b.onclick = () => { S.slot = { d: Number(b.dataset.d), u: Number(b.dataset.u) }; S.page = 1; renderByTable(body); });
+  const el = $('csList');
+  if (!S.slot) el.innerHTML = ''; else {
+    const lbl = `${t('days')[S.slot.d - 1]} ${LANG === 'en' ? 'period ' : '第'}${S.slot.u}${LANG === 'en' ? '' : '节'}`;
+    el.innerHTML = `<div class="muted small" style="margin-bottom:4px">${esc(lbl)}</div><div id="csList2"></div>`;
+    renderLessons($('csList2'), at(S.lessons, S.slot.d, S.slot.u), true);
+  }
+}
+
+// 重修选课：不及格课程，列出同课程的教学班
+async function renderRetake(body) {
+  if (!S.retake) {
+    body.innerHTML = skel(4);
+    try { S.retake = await api('cs/retake?turn=' + S.turn.id); } catch (e) { return fail(body, e); }
+    if (S.tab !== 'retake') return;
+  }
+  if (!S.retake.length) { body.innerHTML = `<div class="empty">${esc(t('noRetake'))}</div>`; return; }
+  body.innerHTML = S.retake.map((c, i) => `<h4 class="grp">${esc(LANG === 'en' ? (c.en || c.zh) : c.zh)} <span class="faint small">${esc(c.code)} · ${esc(c.credits)} ${esc(t('credits'))}</span></h4><div id="rt${i}"></div>`).join('');
+  S.retake.forEach((c, i) => renderLessons($('rt' + i), (S.lessons || []).filter(l => l.courseCode === c.code), false));
+}
+
+// 我的收藏（只读；收藏/取消收藏请在教务系统里操作）
+async function renderFav(body) {
+  if (!S.fav) {
+    body.innerHTML = skel(4);
+    try { S.fav = await api('cs/favorites?turn=' + S.turn.id); } catch (e) { return fail(body, e); }
+    if (S.tab !== 'fav') return;
+  }
+  if (!S.fav.length) { body.innerHTML = `<div class="empty">${esc(t('noFav'))}</div>`; return; }
+  body.innerHTML = `<div id="csList"></div>`;
+  renderLessons($('csList'), S.fav, true);
+}
+
 async function loadSelected() {
-  try { S.selected = await api('cs/selected?turn=' + S.turn.id); renderSelected(); if (S.result) renderResult(); }
+  try { S.selected = await api('cs/selected?turn=' + S.turn.id); renderSelected(); renderTab(); }
   catch (e) { if (e instanceof NeedLogin) return showNeedLogin(); $('csSel').innerHTML = `<div class="err">${esc(t('loadFail') + e.message)}</div>`; }
 }
 function renderSelected() {
@@ -543,21 +684,17 @@ function renderSelected() {
   });
 }
 
-async function query(p) {
-  S.page = p; const el = $('csList'); if (el) el.innerHTML = skel(6);
-  try {
-    S.result = await api('cs/query?' + new URLSearchParams({ turn: S.turn.id, q: S.q, page: p }));
-    renderResult();
-    const ids = S.result.lessons.map(l => l.id);
-    if (ids.length) { const c = await api('cs/count?ids=' + ids.join(',')); Object.assign(S.counts, c); renderResult(); }
-  } catch (e) { if (e instanceof NeedLogin) return showNeedLogin(); if (el) el.innerHTML = `<div class="err">${esc(t('loadFail') + e.message)}</div>`; }
-}
+// 教学班列表（各个标签共用），前端分页
+const PAGE = 20;
 const overlaps = l => S.selected.some(s => s.id !== l.id && s.schedules.some(a => l.schedules.some(b => a.weekday === b.weekday && a.start <= b.end && b.start <= a.end)));
-function renderResult() {
-  const el = $('csList'); if (!el || !S.result) return;
-  const R = S.result, selIds = new Set(S.selected.map(l => l.id)), selCourses = new Set(S.selected.map(l => l.courseCode));
-  if (!R.lessons.length) { el.innerHTML = `<div class="empty">—</div>`; return; }
-  el.innerHTML = `<div class="muted small" style="margin-bottom:4px">${esc(t('total')(R.total))}</div>` + R.lessons.map(l => {
+function renderLessons(el, list, paged) {
+  if (!el) return;
+  const selIds = new Set(S.selected.map(l => l.id)), selCourses = new Set(S.selected.map(l => l.courseCode));
+  if (!list.length) { el.innerHTML = `<div class="empty">${esc(t('noMatch'))}</div>`; return; }
+  const pages = paged ? Math.ceil(list.length / PAGE) : 1;
+  if (S.page > pages) S.page = pages;
+  const shown = paged ? list.slice((S.page - 1) * PAGE, S.page * PAGE) : list;
+  el.innerHTML = (paged ? `<div class="muted small" style="margin-bottom:4px">${esc(t('total')(list.length))}</div>` : '') + shown.map(l => {
     const n = S.counts[l.id], full = n != null && l.limit && n >= l.limit;
     const sel = selIds.has(l.id);
     let btn;
@@ -574,9 +711,9 @@ function renderResult() {
       </div>
       <div class="act">${btn}<span class="cnt ${full ? 'full' : ''}">${n != null ? esc(t('count')(n, l.limit ?? '∞')) : ''}</span></div>
     </div>`;
-  }).join('') + (R.pages > 1 ? `<div class="pager"><button class="sm" id="pgPrev" ${R.page <= 1 ? 'disabled' : ''}>‹ ${esc(t('prev'))}</button><span>${esc(t('page')(R.page, R.pages))}</span><button class="sm" id="pgNext" ${R.page >= R.pages ? 'disabled' : ''}>${esc(t('next'))} ›</button></div>` : '');
-  el.querySelectorAll('[data-add]').forEach(b => b.onclick = () => doAddDrop('add', R.lessons.find(x => x.id === Number(b.dataset.add))));
-  if ($('pgPrev')) { $('pgPrev').onclick = () => query(R.page - 1); $('pgNext').onclick = () => query(R.page + 1); }
+  }).join('') + (pages > 1 ? `<div class="pager"><button class="sm" data-pg="-1" ${S.page <= 1 ? 'disabled' : ''}>‹ ${esc(t('prev'))}</button><span>${esc(t('page')(S.page, pages))}</span><button class="sm" data-pg="1" ${S.page >= pages ? 'disabled' : ''}>${esc(t('next'))} ›</button></div>` : '');
+  el.querySelectorAll('[data-add]').forEach(b => b.onclick = () => doAddDrop('add', list.find(x => x.id === Number(b.dataset.add))));
+  el.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => { S.page += Number(b.dataset.pg); renderLessons(el, list, paged); el.scrollIntoView({ block: 'nearest' }); });
 }
 
 // 选课/退课：先弹确认框，用户点确定才真正提交
@@ -610,14 +747,11 @@ async function doAddDrop(kind, l) {
     toast(t('failed') + e.message, 'bad');
   }
   S.busy = false;
-  await loadSelected();
-  const c = await api('cs/count?ids=' + S.result.lessons.map(x => x.id).join(',')).catch(() => null);
-  if (c) Object.assign(S.counts, c);
-  renderResult();
+  await Promise.all([loadSelected(), loadCounts()]);
 }
 
 const LOAD = { timetable: () => loadTimetable(), exams: () => loadExams(), select: () => loadSelect(), student: () => loadStudent() };
-const RENDER = { timetable: renderTimetable, exams: renderExams, select: () => { if (S.turns) { renderSelect(); renderResult(); } }, student: renderStudent };
+const RENDER = { timetable: renderTimetable, exams: renderExams, select: () => { if (S.cfg) renderSelect(); }, student: renderStudent };
 
 // ================= 主题 / 语言 =================
 const isDark = () => document.documentElement.dataset.theme === 'dark';

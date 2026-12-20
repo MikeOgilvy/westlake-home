@@ -249,7 +249,7 @@ export class Ams {
     return {
       id: l.id, code: l.code, name: l.course?.nameZh || l.nameZh, nameEn: l.course?.nameEn || null, courseCode: l.course?.code,
       credits: l.course?.credits, teachers: (l.teachers || []).map(t => ({ zh: t.nameZh, en: t.nameEn })),
-      type: { zh: l.courseType?.nameZh, en: l.courseType?.nameEn }, dept: { zh: l.openDepartment?.nameZh, en: l.openDepartment?.nameEn },
+      type: { id: l.courseType?.id, zh: l.courseType?.nameZh, en: l.courseType?.nameEn }, dept: { id: l.openDepartment?.id, zh: l.openDepartment?.nameZh, en: l.openDepartment?.nameEn },
       exam: { zh: l.examMode?.nameZh, en: l.examMode?.nameEn }, lang: { zh: l.teachLang?.nameZh, en: l.teachLang?.nameEn },
       time: { zh: l.dateTimePlace?.textZh || '', en: l.dateTimePlace?.textEn || '' }, limit: l.limitCount, campus: l.campus?.nameZh,
       remark: l.selectionRemark || l.scheduleRemark || null,
@@ -263,26 +263,52 @@ export class Ams {
     return (await this.cs(`/selected-lessons/${turnId}/${sid}`) || []).map(l => this.lesson_(l));
   }
 
-  async csSimplest(turnId) {
-    this._simple = this._simple || new Map();
-    const c = this._simple.get(turnId);
-    if (c && Date.now() - c.at < 10 * 60e3) return c.list;
-    const list = await this.cs(`/simplest-lessons/${turnId}`);
-    this._simple.set(turnId, { at: Date.now(), list });
-    return list;
+  // 一次拉下这一轮全部教学班（约 250 个，0.4 秒），搜索和筛选都在浏览器里做
+  async csLessons(turnId) {
+    this._lessons = this._lessons || new Map();
+    const c = this._lessons.get(Number(turnId));
+    if (c && Date.now() - c.at < 10 * 60e3) return c.data;
+    const sid = await this.studentId();
+    const d = await this.cs(`/query-lesson/${sid}/${turnId}`, { turnId: Number(turnId), studentId: sid, semesterId: await this.semIdForTurn(turnId), pageNo: null, pageSize: null });
+    const data = (d.lessons || []).map(l => this.lesson_(l));
+    this._lessons.set(Number(turnId), { at: Date.now(), data });
+    return data;
   }
 
-  async csQuery(turnId, { keyword = '', page = 1, size = 20 } = {}) {
+  // 选课页的配置：这一轮开了哪些标签、节次时间、筛选项
+  async csConfig(turnId) {
     const sid = await this.studentId();
-    const q = { turnId: Number(turnId), studentId: sid, semesterId: await this.semIdForTurn(turnId), pageNo: page, pageSize: size };
-    const kw = keyword.trim().toLowerCase();
-    if (kw) {
-      const all = await this.csSimplest(turnId);
-      q.ids = (all || []).filter(l => [l.courseName, l.courseCode, l.lessonName, l.lessonCode, l.teacherName].some(v => (v || '').toLowerCase().includes(kw))).map(l => l.id);
-      if (!q.ids.length) return { lessons: [], total: 0, page, pages: 0 };
+    const [sel, qc] = await Promise.all([this.cs(`/${sid}/turn/${turnId}/select`), this.cs(`/query-condition/${turnId}`)]);
+    const tt = sel?.turn?.turnTab || {};
+    const tabs = [];
+    if (tt.showAllCourseTab !== false) tabs.push({ key: 'all', zh: tt.allCourseTabName || '全部课程', en: 'All Courses' });
+    if (tt.showCourseTableTab) tabs.push({ key: 'table', zh: tt.courseTableTabName || '课表选课', en: 'By Timetable' });
+    if (tt.showRetakeTab) tabs.push({ key: 'retake', zh: tt.retakeTabName || '重修选课', en: 'Retake' });
+    if (sel?.openCollection) tabs.push({ key: 'fav', zh: '我的收藏', en: 'Favorites' });
+    let units = [];
+    if (sel?.timeTableLayoutId) {
+      const lay = await this.cs(`/timetable-layout/${sel.timeTableLayoutId}`).catch(() => null);
+      units = (lay?.courseUnitList || []).map(u => ({ n: u.indexNo, s: u.startTimeText, e: u.endTimeText, part: u.dayPart }));
     }
-    const d = await this.cs(`/query-lesson/${sid}/${turnId}`, q);
-    return { lessons: (d.lessons || []).map(l => this.lesson_(l)), total: d.pageInfo?.totalRows ?? 0, page: d.pageInfo?.currentPage ?? page, pages: d.pageInfo?.totalPages ?? 1 };
+    const opt = a => (a || []).map(x => ({ id: x.id, zh: x.nameZh, en: x.nameEn || x.nameZh }));
+    return { tabs, units, courseTypes: opt(qc?.courseTypes), depts: opt(qc?.openDepartments), campuses: opt(qc?.campuses), creditLimit: !!sel?.semesterCreditUpperLimit };
+  }
+
+  async csRetake(turnId) {
+    const sid = await this.studentId();
+    return (await this.cs(`/repaired-courses/${turnId}/${sid}`) || []).filter(c => c.courseSelectPassStatus !== 'TAKING')
+      .map(c => ({ code: c.course?.code || c.code, zh: c.course?.nameZh || c.nameZh, en: c.course?.nameEn || c.nameEn, credits: c.course?.credits ?? c.credits }));
+  }
+
+  async csFavorites(turnId) {
+    const sid = await this.studentId();
+    return (await this.cs(`/collections/${sid}/${turnId}`) || []).map(l => this.lesson_(l));
+  }
+
+  // 全部教学班的已选人数（一次请求）
+  async csCounts(turnId) {
+    const ids = (await this.csLessons(turnId)).map(l => l.id);
+    return this.csCount(ids);
   }
 
   async csCount(ids) {
@@ -300,7 +326,7 @@ export class Ams {
     let requestId;
     if (kind === 'add') {
       const { lessons } = await this.cs(`/query-lesson/${sid}/${turnId}`, { turnId: Number(turnId), studentId: sid, semesterId: await this.semIdForTurn(turnId), ids: [Number(lessonId)], pageNo: null, pageSize: null });
-      const l = lessons?.[0];
+      const l = lessons?.find(x => x.id === Number(lessonId));
       if (!l) throw new Error('找不到这个教学班');
       if (l.coursePack || (l.scheduleGroups || []).length > 1) { const e = new Error('这门课需要选分组或打包选课，请到教务系统里选'); e.code = 'complex'; throw e; }
       const g = (l.scheduleGroups || [])[0];
