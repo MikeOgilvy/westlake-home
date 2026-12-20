@@ -282,7 +282,6 @@ export class Ams {
     const tt = sel?.turn?.turnTab || {};
     const tabs = [];
     if (tt.showAllCourseTab !== false) tabs.push({ key: 'all', zh: tt.allCourseTabName || '全部课程', en: 'All Courses' });
-    if (tt.showCourseTableTab) tabs.push({ key: 'table', zh: tt.courseTableTabName || '课表选课', en: 'By Timetable' });
     if (tt.showRetakeTab) tabs.push({ key: 'retake', zh: tt.retakeTabName || '重修选课', en: 'Retake' });
     if (sel?.openCollection) tabs.push({ key: 'fav', zh: '我的收藏', en: 'Favorites' });
     let units = [];

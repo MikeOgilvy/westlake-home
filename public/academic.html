@@ -159,21 +159,12 @@
   .filters .credit input { width: 100%; min-width: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); outline: none; }
   .filters .chk { display: flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--muted); cursor: pointer; }
   .filters #fReset { justify-self: start; }
-  .pick { display: grid; grid-template-columns: 46px repeat(var(--days), minmax(0, 1fr)); gap: 3px; }
-  .pick .hd { text-align: center; font-size: 12.5px; color: var(--muted); font-weight: 600; padding-bottom: 4px; }
-  .pick .un { font-size: 12px; color: var(--muted); font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-  .pick .un small { font-size: 10.5px; color: var(--faint); font-weight: 500; }
-  .pick .cell { height: 38px; padding: 2px 4px; border-radius: 7px; background: var(--soft); border: 1px solid transparent; font-size: 11px; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.2; }
-  .pick .cell span { color: var(--muted); font-variant-numeric: tabular-nums; }
-  .pick .cell b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-  .pick .cell.mine { background: color-mix(in srgb, var(--accent) 18%, var(--card)); }
-  .pick .cell.on { border-color: var(--accent); }
-  .pick .cell:disabled { opacity: .35; }
   h4.grp { margin: 14px 0 4px; font-size: 14px; }
   h4.grp:first-child { margin-top: 0; }
   @media (max-width: 900px) { .filters { grid-template-columns: 1fr 1fr; } }
 
   dialog { border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--text); padding: 22px; max-width: 440px; width: calc(100% - 40px); }
+  #ttDlg { max-width: 1100px; width: calc(100% - 40px); max-height: calc(100vh - 40px); overflow: auto; }
   dialog::backdrop { background: rgb(0 0 0 / .35); }
   dialog h4 { margin: 0 0 10px; font-size: 16px; }
   dialog p { margin: 0 0 8px; color: var(--muted); font-size: 14px; }
@@ -230,6 +221,7 @@
   <p class="small" id="dlgN"></p>
   <div class="btns"><button id="dlgNo"></button><button class="primary" id="dlgYes"></button></div>
 </dialog>
+<dialog id="ttDlg"><div id="ttDlgBody"></div></dialog>
 <div id="toast"></div>
 
 <script>
@@ -251,9 +243,8 @@ const I18N = {
     studentNote: '只显示学业相关信息；证件号、联系方式、家庭信息等不在这里展示。',
     noTurn: '现在没有开放的选课轮次', selectTime: '选课时间', dropTime: '退课时间', endsIn: '距离结束', startsIn: '距离开始', ended: '已结束',
     d: '天', h: '时', m: '分', bulletin: '选课公告', rules: '选课规则',
-    selected: '已选课程', noSelected: '还没有选课', total: n => `共 ${n} 个教学班`, noMatch: '没有符合条件的教学班',
-    fCourse: '课程名称 / 代码', fLesson: '教学班代码', fTeacher: '授课教师', fWeek: '上课星期', fDept: '开课院系', fType: '课程类型', fCredit: '学分', fSeat: '仅看有余量', fReset: '重置',
-    tableHint: '点课表里的一格，看这个时段开的课；格子里的数字是可选教学班数，深色格是你已选的课。', noRetake: '没有需要重修的课程', noFav: '收藏夹是空的（收藏请在教务系统里操作）',
+    selected: '已选课程', noSelected: '还没有选课', selTT: '课表', selTTTip: '用课表形式查看已选课程', selTTTitle: '已选课程课表', noTimeCourses: '没有排课时间的课程：', total: n => `共 ${n} 个教学班`, noMatch: '没有符合条件的教学班',
+    fCourse: '课程名称 / 代码', fLesson: '教学班代码', fTeacher: '授课教师', fWeek: '上课星期', fDept: '开课院系', fType: '课程类型', fCredit: '学分', fSeat: '仅看有余量', fReset: '重置', noRetake: '没有需要重修的课程', noFav: '收藏夹是空的（收藏请在教务系统里操作）',
     prev: '上一页', next: '下一页', page: (a, b) => `${a} / ${b}`,
     add: '选课', drop: '退课', already: '已选', inAms: '去教务系统选', complex: '有分组/打包，需在教务系统选', conflict: '可能时间冲突', sameCourse: '已选同课程的其他班',
     count: (a, b) => `已选 ${a} / ${b}`, notOpen: '现在不在选课时间',
@@ -280,9 +271,8 @@ const I18N = {
     studentNote: 'Only academic fields are shown; ID numbers, contact details and family information are not displayed here.',
     noTurn: 'No enrollment round is open right now', selectTime: 'Add', dropTime: 'Drop', endsIn: 'Ends in', startsIn: 'Starts in', ended: 'Ended',
     d: 'd', h: 'h', m: 'm', bulletin: 'Announcement', rules: 'Rules',
-    selected: 'Selected courses', noSelected: 'No courses selected yet', total: n => `${n} classes`, noMatch: 'No matching classes',
-    fCourse: 'Course name / code', fLesson: 'Class code', fTeacher: 'Teacher', fWeek: 'Weekday', fDept: 'Department', fType: 'Course type', fCredit: 'Credits', fSeat: 'Seats left only', fReset: 'Reset',
-    tableHint: 'Click a cell to see the classes in that period. The number is how many classes are offered; shaded cells are your selected courses.', noRetake: 'No courses to retake', noFav: 'No favorites (add them in the academic system)',
+    selected: 'Selected courses', noSelected: 'No courses selected yet', selTT: 'Timetable', selTTTip: 'View selected courses as a timetable', selTTTitle: 'Selected courses — timetable', noTimeCourses: 'Courses without scheduled times: ', total: n => `${n} classes`, noMatch: 'No matching classes',
+    fCourse: 'Course name / code', fLesson: 'Class code', fTeacher: 'Teacher', fWeek: 'Weekday', fDept: 'Department', fType: 'Course type', fCredit: 'Credits', fSeat: 'Seats left only', fReset: 'Reset', noRetake: 'No courses to retake', noFav: 'No favorites (add them in the academic system)',
     prev: 'Prev', next: 'Next', page: (a, b) => `${a} / ${b}`,
     add: 'Add', drop: 'Drop', already: 'Selected', inAms: 'Enroll in AMS', complex: 'Has groups/packages — enroll in AMS', conflict: 'Possible time clash', sameCourse: 'Another class of this course is selected',
     count: (a, b) => `${a} / ${b} enrolled`, notOpen: 'Enrollment is not open right now',
@@ -387,6 +377,45 @@ function curWeek(sem) {
   if (!sem || today < new Date(sem.start + 'T00:00:00') || today > new Date(sem.end + 'T23:59:59')) return null;
   return Math.floor((today - day0(sem.start)) / 6048e5) + 1;
 }
+// 课表格子：「我的课表」和「已选课程的课表」共用
+// acts: [{ code, name, weekday, startUnit, endUnit, weeks, weeksStr, room, teachers, startTime, endTime }]
+function gridHTML(acts, { week = null, weekMon = null, todayIdx = -1, ut = {} } = {}) {
+  const shown = week ? acts.filter(a => a.weeks.includes(week)) : acts;
+  const days = shown.some(a => a.weekday === 7) || acts.some(a => a.weekday === 7) ? 7 : acts.some(a => a.weekday === 6) ? 6 : 5;
+  const maxUnit = Math.max(10, ...acts.map(a => a.endUnit));
+  const H = innerWidth < 900 ? 40 : 48;
+
+  let h = `<div class="tt" style="--days:${days};--h:${H}px"><div></div>`;
+  for (let d = 0; d < days; d++) {
+    const date = weekMon ? new Date(weekMon.getTime() + d * 864e5) : null;
+    h += `<div class="hd ${d === todayIdx ? 'today' : ''}">${esc(t('days')[d])}${date ? `<small>${date.getMonth() + 1}/${date.getDate()}</small>` : ''}</div>`;
+  }
+  h += `<div class="gut" style="height:${maxUnit * H}px">${Array.from({ length: maxUnit }, (_, i) => {
+    const u = ut[i + 1] || {};
+    return `<div style="top:${i * H}px;height:${H}px">${i + 1}${u.s ? `<small>${esc(u.s)}</small>` : ''}${u.e && !u.s ? `<small>${esc(u.e)}</small>` : ''}</div>`;
+  }).join('')}</div>`;
+  for (let d = 1; d <= days; d++) {
+    const list = shown.filter(a => a.weekday === d).sort((a, b) => a.startUnit - b.startUnit || b.endUnit - a.endUnit);
+    // 重叠的课并排显示
+    const lanes = [], cluster = [];
+    let clEnd = 0, cl = [];
+    const flush = () => { const n = Math.max(1, ...cl.map(x => x.lane + 1)); cl.forEach(x => x.n = n); cl = []; };
+    for (const a of list) {
+      if (a.startUnit > clEnd) { flush(); lanes.length = 0; }
+      let lane = lanes.findIndex(e => e < a.startUnit); if (lane < 0) { lane = lanes.length; lanes.push(0); }
+      lanes[lane] = a.endUnit; const x = { a, lane }; cl.push(x); cluster.push(x); clEnd = Math.max(clEnd, a.endUnit);
+    }
+    flush();
+    h += `<div class="day ${d - 1 === todayIdx ? 'today' : ''}" style="height:${maxUnit * H}px">${cluster.map(({ a, lane, n }) => {
+      const c = colorOf(a.code);
+      const tip = [a.name, `${t('weeks')}: ${a.weeksStr}`, `${a.startTime}–${a.endTime}`, a.room, a.teachers.join('、')].filter(Boolean).join('\n');
+      return `<div class="blk" title="${esc(tip)}" style="--c:${c};top:${(a.startUnit - 1) * H + 2}px;height:${(a.endUnit - a.startUnit + 1) * H - 4}px;left:calc(${lane / n * 100}% + 1px);width:calc(${100 / n}% - 2px)">
+        <b>${esc(a.name)}</b>${esc((a.room || '').replace(/^云谷校区/, ''))}${!week ? `<br><span class="faint">${esc(a.weeksStr)}${LANG === 'en' ? ' wk' : '周'}</span>` : ''}</div>`;
+    }).join('')}</div>`;
+  }
+  h += `</div>`;
+  return h;
+}
 function renderTimetable() {
   const el = $('p-timetable'); if (!tt) return;
   const sem = tt.semester, acts = tt.activities;
@@ -404,45 +433,11 @@ function renderTimetable() {
   </div>`;
   if (!acts.length) { el.innerHTML = h + `<div class="empty">${esc(t('noCourse'))}</div>`; bindTT(); return; }
 
-  const shown = ttWeek ? acts.filter(a => a.weeks.includes(ttWeek)) : acts;
-  const days = shown.some(a => a.weekday === 7) || acts.some(a => a.weekday === 7) ? 7 : acts.some(a => a.weekday === 6) ? 6 : 5;
-  const maxUnit = Math.max(10, ...acts.map(a => a.endUnit));
-  const H = innerWidth < 900 ? 40 : 48;
-  // 每节课的时间：从课表里出现过的起止时间推出来
   const ut = {};
   for (const a of acts) { (ut[a.startUnit] ||= {}).s = a.startTime; (ut[a.endUnit] ||= {}).e = a.endTime; }
   const weekMon = ttWeek ? new Date(day0(sem.start).getTime() + (ttWeek - 1) * 6048e5) : null;
   const todayIdx = ttWeek && ttWeek === nowWeek ? (bjNow().getDay() + 6) % 7 : -1;
-
-  h += `<div class="tt" style="--days:${days};--h:${H}px"><div></div>`;
-  for (let d = 0; d < days; d++) {
-    const date = weekMon ? new Date(weekMon.getTime() + d * 864e5) : null;
-    h += `<div class="hd ${d === todayIdx ? 'today' : ''}">${esc(t('days')[d])}${date ? `<small>${date.getMonth() + 1}/${date.getDate()}</small>` : ''}</div>`;
-  }
-  h += `<div class="gut" style="height:${maxUnit * H}px">${Array.from({ length: maxUnit }, (_, i) => {
-    const u = ut[i + 1] || {};
-    return `<div style="top:${i * H}px;height:${H}px">${i + 1}${u.s ? `<small>${esc(u.s)}</small>` : ''}${u.e && !u.s ? `<small>${esc(u.e)}</small>` : ''}</div>`;
-  }).join('')}</div>`;
-  for (let d = 1; d <= days; d++) {
-    const list = (ttWeek ? shown : acts).filter(a => a.weekday === d).sort((a, b) => a.startUnit - b.startUnit || b.endUnit - a.endUnit);
-    // 重叠的课并排显示
-    const lanes = [], cluster = [];
-    let clEnd = 0, cl = [];
-    const flush = () => { const n = Math.max(1, ...cl.map(x => x.lane + 1)); cl.forEach(x => x.n = n); cl = []; };
-    for (const a of list) {
-      if (a.startUnit > clEnd) { flush(); lanes.length = 0; }
-      let lane = lanes.findIndex(e => e < a.startUnit); if (lane < 0) { lane = lanes.length; lanes.push(0); }
-      lanes[lane] = a.endUnit; const x = { a, lane }; cl.push(x); cluster.push(x); clEnd = Math.max(clEnd, a.endUnit);
-    }
-    flush();
-    h += `<div class="day ${d - 1 === todayIdx ? 'today' : ''}" style="height:${maxUnit * H}px">${cluster.map(({ a, lane, n }) => {
-      const c = colorOf(a.code);
-      const tip = [a.name, `${t('weeks')}: ${a.weeksStr}`, `${a.startTime}–${a.endTime}`, a.room, a.teachers.join('、')].filter(Boolean).join('\n');
-      return `<div class="blk" title="${esc(tip)}" style="--c:${c};top:${(a.startUnit - 1) * H + 2}px;height:${(a.endUnit - a.startUnit + 1) * H - 4}px;left:calc(${lane / n * 100}% + 1px);width:calc(${100 / n}% - 2px)">
-        <b>${esc(a.name)}</b>${esc((a.room || '').replace(/^云谷校区/, ''))}${!ttWeek ? `<br><span class="faint">${esc(a.weeksStr)}${LANG === 'en' ? ' wk' : '周'}</span>` : ''}</div>`;
-    }).join('')}</div>`;
-  }
-  h += `</div>`;
+  h += gridHTML(acts, { week: ttWeek, weekMon, todayIdx, ut });
   // 课程清单
   const byCourse = new Map();
   for (const a of acts) { const k = a.code; if (!byCourse.has(k)) byCourse.set(k, { ...a, slots: [] }); byCourse.get(k).slots.push(a); }
@@ -568,7 +563,6 @@ function renderTab() {
   tabsEl.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.page = 1; renderTab(); });
   const body = $('csBody');
   if (S.tab === 'all') return renderAll(body);
-  if (S.tab === 'table') return renderByTable(body);
   if (S.tab === 'retake') return renderRetake(body);
   if (S.tab === 'fav') return renderFav(body);
 }
@@ -616,32 +610,6 @@ function drawList() {
   renderLessons(el, filtered(), true);
 }
 
-// 课表选课：点课表里的一格，列出这一时段开的课
-function renderByTable(body) {
-  if (!S.lessons) { body.innerHTML = skel(6); return; }
-  const units = S.cfg.units.length ? S.cfg.units : Array.from({ length: 13 }, (_, i) => ({ n: i + 1 }));
-  const days = S.lessons.some(l => l.schedules.some(s => s.weekday === 7)) ? 7 : S.lessons.some(l => l.schedules.some(s => s.weekday === 6)) ? 6 : 5;
-  const at = (list, d, u) => list.filter(l => l.schedules.some(s => s.weekday === d && s.start <= u && u <= s.end));
-  let h = `<p class="muted small" style="margin:0 0 8px">${esc(t('tableHint'))}</p><div class="pick" style="--days:${days}"><div></div>${t('days').slice(0, days).map(d => `<div class="hd">${esc(d)}</div>`).join('')}`;
-  for (const u of units) {
-    h += `<div class="un">${u.n}${u.s ? `<small>${esc(u.s)}</small>` : ''}</div>`;
-    for (let d = 1; d <= days; d++) {
-      const mine = at(S.selected, d, u.n), n = at(S.lessons, d, u.n).length;
-      const on = S.slot && S.slot.d === d && S.slot.u === u.n;
-      h += `<button class="cell ${mine.length ? 'mine' : ''} ${on ? 'on' : ''}" data-d="${d}" data-u="${u.n}" ${n ? '' : 'disabled'} title="${esc(mine.map(l => l.name).join('\n'))}">${mine.length ? `<b>${esc(mine[0].name)}</b>` : ''}${n ? `<span>${n}</span>` : ''}</button>`;
-    }
-  }
-  h += `</div><div id="csList" style="margin-top:12px"></div>`;
-  body.innerHTML = h;
-  body.querySelectorAll('.cell').forEach(b => b.onclick = () => { S.slot = { d: Number(b.dataset.d), u: Number(b.dataset.u) }; S.page = 1; renderByTable(body); });
-  const el = $('csList');
-  if (!S.slot) el.innerHTML = ''; else {
-    const lbl = `${t('days')[S.slot.d - 1]} ${LANG === 'en' ? 'period ' : '第'}${S.slot.u}${LANG === 'en' ? '' : '节'}`;
-    el.innerHTML = `<div class="muted small" style="margin-bottom:4px">${esc(lbl)}</div><div id="csList2"></div>`;
-    renderLessons($('csList2'), at(S.lessons, S.slot.d, S.slot.u), true);
-  }
-}
-
 // 重修选课：不及格课程，列出同课程的教学班
 async function renderRetake(body) {
   if (!S.retake) {
@@ -673,7 +641,7 @@ async function loadSelected() {
 function renderSelected() {
   const el = $('csSel'); if (!el || !S.selected) return;
   const sum = S.selected.reduce((a, l) => a + (Number(l.credits) || 0), 0);
-  el.innerHTML = `<h3>${esc(t('selected'))}<span class="right">${S.selected.length ? esc(t('totalCredits')(sum)) : ''}</span></h3>` +
+  el.innerHTML = `<h3>${esc(t('selected'))}<span class="right">${S.selected.length ? esc(t('totalCredits')(sum)) : ''}${S.selected.length ? `<button class="sm" id="selTT" title="${esc(t('selTTTip'))}">${esc(t('selTT'))}</button>` : ''}</span></h3>` +
     (S.selected.length ? S.selected.map(l => `<div class="sel">
         <div class="n">${esc(LANG === 'en' ? (l.nameEn || l.name) : l.name)}</div>
         <button class="sm danger" data-drop="${l.id}" ${canDrop() ? '' : 'disabled'}>${esc(t('drop'))}</button>
@@ -682,6 +650,60 @@ function renderSelected() {
   el.querySelectorAll('[data-drop]').forEach(b => b.onclick = () => {
     const l = S.selected.find(x => x.id === Number(b.dataset.drop)); doAddDrop('drop', l);
   });
+  if ($('selTT')) $('selTT').onclick = openSelTT;
+}
+
+// 已选课程的课表（弹窗，画法和「我的课表」一样）
+function parseWeeks(str) {
+  const out = new Set();
+  for (const part of String(str || '').split(/[,，]/)) {
+    const m = part.match(/(\d+)(?:\s*[~-]\s*(\d+))?\s*(?:\((单|双)\))?/); if (!m) continue;
+    const a = Number(m[1]), b = Number(m[2] || m[1]);
+    for (let w = a; w <= b; w++) if (!m[3] || (m[3] === '单') === (w % 2 === 1)) out.add(w);
+  }
+  return [...out];
+}
+function selActs() {
+  const units = Object.fromEntries((S.cfg?.units || []).map(u => [u.n, u]));
+  const acts = [];
+  for (const l of S.selected) {
+    const segs = (l.time.zh || '').split(/[;；]\s*/).filter(Boolean);
+    const seen = new Set();
+    for (const sc of l.schedules) {
+      const key = `${sc.weekday}-${sc.start}-${sc.end}`; if (seen.has(key)) continue; seen.add(key);
+      const seg = segs.find(x => x.includes('星期' + '一二三四五六日'[sc.weekday - 1]) && x.includes(`${sc.start}~${sc.end}节`)) || segs[0] || '';
+      const wk = (seg.match(/^(\S+?)周/) || [])[1] || '';
+      const room = (seg.match(/节\s+\S+\s+(\S+)$/) || [])[1] || '';
+      acts.push({ code: l.courseCode, name: LANG === 'en' ? (l.nameEn || l.name) : l.name, weekday: sc.weekday, startUnit: sc.start, endUnit: sc.end,
+                  weeks: parseWeeks(wk), weeksStr: wk, room, teachers: l.teachers.map(L), startTime: units[sc.start]?.s || '', endTime: units[sc.end]?.e || '' });
+    }
+  }
+  return acts;
+}
+let selWeek = null;
+function openSelTT() { selWeek = null; drawSelTT(); $('ttDlg').showModal(); }
+function drawSelTT() {
+  const acts = selActs();
+  const ut = Object.fromEntries((S.cfg?.units || []).map(u => [u.n, { s: u.s, e: u.e }]));
+  const maxWeek = Math.max(1, ...acts.flatMap(a => a.weeks));
+  const sum = S.selected.reduce((a, l) => a + (Number(l.credits) || 0), 0);
+  const noTime = S.selected.filter(l => !l.schedules.length);
+  $('ttDlgBody').innerHTML = `
+    <div class="ttbar">
+      <h4 style="margin:0">${esc(t('selTTTitle'))}</h4><span class="tag">${esc(S.turn.semesterName)}</span>
+      <select id="selWeek"><option value="">${esc(t('allWeeks'))}</option>${Array.from({ length: maxWeek }, (_, i) => `<option value="${i + 1}" ${selWeek === i + 1 ? 'selected' : ''}>${esc(t('weekOpt')(i + 1))}</option>`).join('')}</select>
+      <button class="sm" id="swPrev" ${!selWeek || selWeek <= 1 ? 'disabled' : ''}>‹ ${esc(t('prevWeek'))}</button>
+      <button class="sm" id="swNext" ${!selWeek || selWeek >= maxWeek ? 'disabled' : ''}>${esc(t('nextWeek'))} ›</button>
+      <span class="grow"></span>
+      <span class="muted small">${esc(t('totalCredits')(sum))}</span>
+      <button class="ghost" id="ttClose" aria-label="close" style="font-size:20px;line-height:1;padding:2px 8px">×</button>
+    </div>
+    ${acts.length ? gridHTML(acts, { week: selWeek, ut }) : `<div class="empty">${esc(t('noSelected'))}</div>`}
+    ${noTime.length ? `<p class="muted small" style="margin:12px 0 0">${esc(t('noTimeCourses'))}${esc(noTime.map(l => LANG === 'en' ? (l.nameEn || l.name) : l.name).join('、'))}</p>` : ''}`;
+  $('selWeek').onchange = e => { selWeek = e.target.value ? Number(e.target.value) : null; drawSelTT(); };
+  $('swPrev').onclick = () => { selWeek--; drawSelTT(); };
+  $('swNext').onclick = () => { selWeek++; drawSelTT(); };
+  $('ttClose').onclick = () => $('ttDlg').close();
 }
 
 // 教学班列表（各个标签共用），前端分页
@@ -748,6 +770,7 @@ async function doAddDrop(kind, l) {
   }
   S.busy = false;
   await Promise.all([loadSelected(), loadCounts()]);
+  if ($('ttDlg').open) drawSelTT();
 }
 
 const LOAD = { timetable: () => loadTimetable(), exams: () => loadExams(), select: () => loadSelect(), student: () => loadStudent() };
