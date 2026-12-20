@@ -39,6 +39,7 @@ Complete a task, register for an event, or search for “repair” to try Campus
 | 📋 **My workflows** | To-do / CC / sent / done |
 | 📢 **Announcements** | Latest 5, each linking to the original |
 | 🎉 **Campus events** | Sign-up status, deadline, quota |
+| 🎓 **Academics** | A separate page (Frequently Used → Academics): teaching week and what's open now, a week-by-week timetable, exams, student record, and course enrollment (search, seats, selected courses, add / drop with confirmation) |
 | 🔗 **Quick links** | 30+ university systems, searchable in both languages; <kbd>/</kbd> to focus, <kbd>Enter</kbd> to open |
 | 🌓 **Dark / light** | Follows your system by default, switchable |
 | 🌐 **中文 / English** | Fully bilingual; portal content that has an English version switches too |
@@ -337,7 +338,9 @@ rm -rf ~/westlake-home ~/.local/share/westlake-home
   | `sso.json` | SSO / gateway cookies, for password-less renewal |
   | `portal-auth-url.json` | The portal's fixed SSO redirect URL, used to skip loading the portal front end |
 
-- *Sign out* (top right) deletes `session.json` and `sso.json`.
+- *Sign out* (top right) deletes `session.json`, `sso.json` and `ams.json` (the academic-system session).
+- The student record on the Academics page shows academic fields only; ID numbers, contact details and family information are neither fetched nor shown.
+- Every add / drop needs you to click *Confirm* in a dialog before it is submitted, just like the button in the academic system. There is no auto-enrollment.
 - In local mode the service only accepts requests to `127.0.0.1` and rejects write requests from other sites.
 
 > [!CAUTION]
@@ -353,7 +356,9 @@ rm -rf ~/westlake-home ~/.local/share/westlake-home
 | `login.mjs` | Fast sign-in: pre-warming, form filling, token exchange, password-less renewal |
 | `cdp.mjs` | Minimal Chrome DevTools Protocol client |
 | `portal.mjs` | Calls the my.westlake.edu.cn portal APIs and shapes the data (zh / en) |
+| `ams.mjs` | Academic system: enters ams.westlake.edu.cn with the SSO session; reads timetable, exams, record and enrollment data; submits add / drop |
 | `public/index.html` | Front end |
+| `public/academic.html` | Academics page |
 | `Dockerfile` · `deploy.sh` | Server deployment |
 | `scripts/fetch-logo.mjs` | Optional: download the university logo locally |
 
@@ -372,7 +377,7 @@ rm -rf ~/westlake-home ~/.local/share/westlake-home
 
 </details>
 
-The portal APIs are undocumented and may break after a university upgrade; `portal.mjs` would then need updating. Issues and PRs are welcome.
+The portal and academic-system APIs are undocumented and may break after a university upgrade; `portal.mjs` / `ams.mjs` would then need updating. Issues and PRs are welcome.
 
 ## 📄 License
 

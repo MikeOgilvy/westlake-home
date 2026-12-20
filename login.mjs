@@ -16,8 +16,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const isMine = c => 'my.westlake.edu.cn'.endsWith(c.domain.replace(/^\./, ''));
 
 export class FastLogin {
-  constructor({ profileDir, verify, authUrlFile, ssoFile, onSilent }) {
+  constructor({ profileDir, verify, authUrlFile, ssoFile, onSilent, afterLogin }) {
     this.ssoFile = ssoFile; this.onSilent = onSilent || (() => {});
+    this.afterLogin = afterLogin;   // async (browser) => void：登录成功后、关浏览器前顺路做的事（例如进教务系统）
     this.profileDir = profileDir;   // 无头 Chrome 用的独立配置目录
     this.verify = verify;           // async (cookies) => session | null
     // 门户前端每次都会先加载自己（约 2 秒）再跳去统一认证换登录码。跳转地址是固定的，
@@ -62,7 +63,7 @@ export class FastLogin {
         if (silent) {
           this.mark('免密登录成功');
           console.log('[fast] 时间线：\n  ' + this.timeline.join('\n  '));
-          await this.saveSso(); await this.close();
+          await this.saveSso(); this.finishInBackground();
           this.onSilent(silent);
           this.silentDone = true;
           return;
@@ -212,7 +213,7 @@ export class FastLogin {
       const deadline = Date.now() + 30000;
       while (Date.now() < deadline) {
         await sleep(100);
-        if (this.fastSession) { this.mark('拿到门户会话'); const session = this.fastSession; const timeline = this.timeline; await this.saveSso(); await this.close(); return { ok: true, session, timeline }; }
+        if (this.fastSession) { this.mark('拿到门户会话'); const session = this.fastSession; const timeline = this.timeline; await this.saveSso(); this.finishInBackground(); return { ok: true, session, timeline }; }
         const fail = this.events.find(e => e.type === 'auth' && !e.ok);
         if (fail) { this.state = 'ready'; return await this.withCaptcha({ ok: false, code: 'rejected', message: fail.msg }); }
         if (this.events.some(e => e.type === 'puzzle')) { await this.close(); return { ok: false, code: 'puzzle' }; }
@@ -220,7 +221,7 @@ export class FastLogin {
         if (mine.some(c => c.name === 'SY_ACCESS_TOKEN') && mine.some(c => c.name === 'SY_UID')) {
           this.mark('门户会话 cookie 出现');
           const session = await this.verify(mine);
-          if (session) { this.mark('会话校验通过'); const timeline = this.timeline; await this.saveSso(); await this.close(); return { ok: true, session, timeline }; }
+          if (session) { this.mark('会话校验通过'); const timeline = this.timeline; await this.saveSso(); this.finishInBackground(); return { ok: true, session, timeline }; }
         }
         // 认证通过但停在统一认证的其他页面（二次认证 / 选账号）
         const url = await this.eval('location.href').catch(() => '');
@@ -283,6 +284,20 @@ export class FastLogin {
     const img = await this.eval(`(() => { const f = ${FastLogin.FORM_JS}; return f && f.img && f.code ? f.img.src : null; })()`).catch(() => null);
     if (img && /^data:image\//.test(img)) return { ...(res || { ok: false, code: 'captcha' }), captcha: img };
     return res;
+  }
+
+  // 先把结果交还给调用方，再在后台用同一个浏览器做 afterLogin，最后关掉
+  finishInBackground() {
+    const b = this.b, chrome = this.chrome, tmp = this.tmp;
+    this.b = this.chrome = this.s = this.tmp = null; this._watch = null; this.exchanged = false; this.redirected = false; this.t0 = 0;
+    this.state = 'idle';
+    (async () => {
+      try { if (this.afterLogin && b) await Promise.race([this.afterLogin(b), sleep(30000)]); }
+      catch (e) { console.log('[fast] 登录后续步骤出错：', e.message); }
+      try { b?.close(); } catch {}
+      try { chrome?.proc.kill(); } catch {}
+      if (tmp) setTimeout(() => { try { rmSync(tmp, { recursive: true, force: true }); } catch {} }, 1500);
+    })();
   }
 
   async close() {

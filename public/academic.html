@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>教务 · 西湖大学学生系统</title>
+<link rel="icon" href="/img/favicon.ico">
+<script>
+  (() => {
+    const t = localStorage.getItem('theme');
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    const l = localStorage.getItem('lang') || (/^zh/i.test(navigator.language) ? 'zh' : 'en');
+    document.documentElement.lang = l === 'en' ? 'en' : 'zh-CN';
+  })();
+</script>
+<style>
+  :root {
+    --bg: #f5f5f3; --card: #fff; --text: #1b1f24; --muted: #6b7280; --faint: #9aa1ab;
+    --line: #e6e6e2; --soft: #f1f1ee; --accent: #e8710a; --ok: #2E9E5B; --bad: #e5484d;
+    --tint: 13%; --glyph-mix: 0%; color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    --bg: #141619; --card: #1d2024; --text: #e8e8e6; --muted: #9aa0a6; --faint: #6f757c;
+    --line: #2b2f34; --soft: #24282d; --accent: #f28b30; --tint: 22%; --glyph-mix: 35%; color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); transition: background .2s, color .2s;
+         font: 15px/1.5 system-ui, -apple-system, "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif; }
+  a { color: inherit; }
+  main { max-width: 1180px; margin: 0 auto; padding: 28px 20px 60px; }
+  header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+  .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+  .brand img { display: block; height: 36px; width: auto; }
+  .brand .sep { width: 1px; height: 22px; background: var(--line); }
+  .brand h1 { margin: 0; font-size: 17px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+  .grow { flex: 1; }
+  .tools { display: flex; gap: 4px; align-items: center; }
+  button, select, input { font: inherit; color: var(--text); }
+  button { cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--card); padding: 7px 13px; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.danger { color: var(--bad); }
+  button.danger:hover:not(:disabled) { border-color: var(--bad); }
+  button.ghost { border-color: transparent; background: transparent; color: var(--muted); padding: 5px; border-radius: 9px; }
+  button.ghost:hover { color: var(--text); background: var(--soft); }
+  button.lang { font-size: 13px; font-weight: 650; min-width: 38px; height: 38px; padding: 0 8px; }
+  button.sm { padding: 3px 10px; font-size: 13px; border-radius: 8px; }
+  button:disabled { opacity: .5; cursor: default; }
+  select, input[type=search] { padding: 6px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); outline: none; }
+  select:focus, input:focus { border-color: var(--accent); }
+  a.back { color: var(--muted); font-size: 13.5px; text-decoration: none; }
+  a.back:hover { color: var(--accent); }
+
+  .ico { flex: none; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center;
+         background: color-mix(in srgb, var(--c) var(--tint), transparent); color: color-mix(in srgb, var(--c), #fff var(--glyph-mix)); }
+  .ico svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .ico.lg { width: 38px; height: 38px; border-radius: 11px; }
+  .ico.lg svg { width: 21px; height: 21px; stroke-width: 1.8; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; min-width: 0; transition: background .2s, border-color .2s; }
+  .card h3 { margin: 0 0 12px; font-size: 15px; font-weight: 650; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .card h3 .right { margin-left: auto; display: flex; gap: 6px; align-items: center; font-weight: 500; font-size: 13px; color: var(--muted); }
+  .muted { color: var(--muted); } .faint { color: var(--faint); }
+  .small { font-size: 12.5px; }
+  .hidden { display: none !important; }
+  .empty { color: var(--faint); font-size: 13.5px; padding: 22px 0; text-align: center; }
+  .err { color: var(--bad); font-size: 13.5px; padding: 12px 0; }
+  .skel { height: 14px; border-radius: 6px; background: var(--soft); margin: 12px 0; animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .5; } }
+  .chip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 999px; font-size: 12.5px;
+          background: color-mix(in srgb, var(--c, var(--accent)) 13%, transparent); color: var(--c, var(--accent)); font-weight: 600; white-space: nowrap; }
+  .tag { font-size: 11.5px; padding: 0 6px; border-radius: 5px; background: var(--soft); color: var(--muted); white-space: nowrap; }
+  .tag.warn { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+  .tag.ok { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
+
+  /* 顶部概览 */
+  .top { display: grid; grid-template-columns: 260px 1fr; gap: 14px; margin-bottom: 14px; }
+  .week { display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+  .week .big { font-size: 34px; font-weight: 750; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .week .big small { font-size: 15px; color: var(--muted); font-weight: 600; margin-left: 4px; }
+  .bar { height: 6px; border-radius: 99px; background: var(--soft); overflow: hidden; margin-top: 6px; }
+  .bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+  .opens { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+  a.open { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; text-decoration: none; transition: border-color .15s, transform .15s; }
+  a.open:hover { border-color: color-mix(in srgb, var(--c) 45%, var(--line)); transform: translateY(-1px); }
+  a.open .n { font-weight: 600; font-size: 14px; }
+  a.open .d { color: var(--muted); font-size: 12px; }
+
+  /* 标签页 */
+  nav.tabs { display: flex; gap: 6px; margin: 6px 0 14px; flex-wrap: wrap; }
+  nav.tabs a { padding: 6px 14px; border-radius: 999px; text-decoration: none; color: var(--muted); font-size: 14px; font-weight: 550; background: var(--card); border: 1px solid var(--line); }
+  nav.tabs a.on { background: var(--text); color: var(--card); border-color: var(--text); }
+  nav.tabs a .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-left: 6px; vertical-align: middle; }
+
+  /* 课表 */
+  .ttbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  .tt { display: grid; grid-template-columns: 54px repeat(var(--days), minmax(0, 1fr)); gap: 0 6px; }
+  .tt .hd { text-align: center; font-size: 12.5px; color: var(--muted); padding: 4px 0 8px; font-weight: 600; }
+  .tt .hd.today { color: var(--accent); }
+  .tt .hd small { display: block; font-weight: 500; color: var(--faint); font-size: 11.5px; }
+  .gut { position: relative; }
+  .gut div { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+             font-size: 12px; color: var(--muted); font-weight: 600; border-top: 1px dashed var(--line); }
+  .gut div small { font-size: 10.5px; color: var(--faint); font-weight: 500; line-height: 1.15; }
+  .day { position: relative; border-radius: 10px; background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--h) - 1px), var(--line) calc(var(--h) - 1px), var(--line) var(--h)); }
+  .day.today { background-color: color-mix(in srgb, var(--accent) 5%, transparent); }
+  .blk { position: absolute; border-radius: 9px; padding: 5px 7px; overflow: hidden; font-size: 12px; line-height: 1.3; cursor: default;
+         background: color-mix(in srgb, var(--c) var(--tint), var(--card)); color: color-mix(in srgb, var(--c) 72%, var(--text));
+         border-left: 3px solid var(--c); transition: transform .12s; }
+  .blk:hover { transform: scale(1.02); z-index: 2; box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--c) 60%, transparent); }
+  .blk b { display: block; font-weight: 650; color: var(--text); font-size: 12.5px; }
+  .blk.off { opacity: .38; }
+  .courses { margin-top: 18px; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+  .course { display: flex; gap: 10px; align-items: flex-start; padding: 9px 10px; border-radius: 12px; border: 1px solid var(--line); }
+  .course .sw { width: 4px; align-self: stretch; border-radius: 4px; background: var(--c); flex: none; }
+  .course .n { font-weight: 600; font-size: 14px; }
+  .course .m { color: var(--muted); font-size: 12.5px; }
+
+  /* 表格/列表 */
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th { text-align: left; color: var(--muted); font-weight: 600; font-size: 12.5px; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  dl.info { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 2px 24px; margin: 0; }
+  dl.info div { display: flex; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  dl.info dt { color: var(--muted); font-size: 13px; width: 100px; flex: none; }
+  dl.info dd { margin: 0; font-weight: 550; font-size: 14px; }
+
+  /* 选课 */
+  .turn { display: grid; grid-template-columns: 1fr auto; gap: 8px 20px; align-items: start; }
+  .countdown { text-align: right; }
+  .countdown .big { font-size: 24px; font-weight: 750; font-variant-numeric: tabular-nums; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  details pre { white-space: pre-wrap; font: inherit; font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+  .sgrid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 14px; align-items: start; }
+  .lesson { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 11px 2px; border-top: 1px solid var(--line); }
+  .lesson:first-child { border-top: 0; }
+  .lesson .n { font-weight: 600; font-size: 14.5px; }
+  .lesson .n .code { font-weight: 500; color: var(--faint); font-size: 12px; margin-left: 6px; }
+  .lesson .m { color: var(--muted); font-size: 12.5px; display: flex; flex-wrap: wrap; gap: 2px 10px; }
+  .lesson .act { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .cnt { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .cnt.full { color: var(--bad); font-weight: 600; }
+  .pager { display: flex; gap: 8px; justify-content: center; align-items: center; margin-top: 12px; font-size: 13px; color: var(--muted); }
+  .side { position: sticky; top: 14px; }
+  .sel { padding: 9px 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; }
+  .sel:first-of-type { border-top: 0; }
+  .sel .n { font-weight: 600; font-size: 13.5px; }
+  .sel .m { color: var(--muted); font-size: 12px; grid-column: 1; }
+  .sel button { grid-row: 1 / span 2; grid-column: 2; }
+
+  dialog { border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--text); padding: 22px; max-width: 440px; width: calc(100% - 40px); }
+  dialog::backdrop { background: rgb(0 0 0 / .35); }
+  dialog h4 { margin: 0 0 10px; font-size: 16px; }
+  dialog p { margin: 0 0 8px; color: var(--muted); font-size: 14px; }
+  dialog .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  #toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%) translateY(20px); opacity: 0; transition: .2s; pointer-events: none;
+           background: var(--text); color: var(--card); padding: 10px 16px; border-radius: 12px; font-size: 14px; max-width: calc(100% - 40px); z-index: 10; }
+  #toast.on { opacity: 1; transform: translateX(-50%); }
+  #toast.bad { background: var(--bad); color: #fff; }
+  #toast.ok { background: var(--ok); color: #fff; }
+
+  @media (max-width: 900px) {
+    .top, .sgrid { grid-template-columns: 1fr; }
+    .side { position: static; }
+    .tt { grid-template-columns: 40px repeat(var(--days), minmax(0, 1fr)); gap: 0 3px; }
+    .blk { padding: 3px 4px; font-size: 11px; }
+    .blk b { font-size: 11.5px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <a class="brand" href="/"><img id="logo" alt=""><span class="sep"></span><h1 data-i18n="appName"></h1></a>
+    <a class="back" href="/" data-i18n="back"></a>
+    <span class="grow"></span>
+    <div class="tools">
+      <button class="ghost" id="refreshBtn"></button>
+      <a class="ghost" id="amsLink" href="https://ams.westlake.edu.cn/" target="_blank" rel="noopener"></a>
+      <button class="ghost" id="themeBtn"></button>
+      <button class="ghost lang" id="langBtn"></button>
+    </div>
+  </header>
+
+  <div id="needLogin" class="card hidden"></div>
+
+  <div id="app">
+    <section class="top">
+      <div class="card week" id="week"><div class="skel"></div><div class="skel"></div></div>
+      <div class="card" id="open"><div class="skel"></div></div>
+    </section>
+
+    <nav class="tabs" id="tabs"></nav>
+
+    <section id="p-timetable" class="card page"></section>
+    <section id="p-exams" class="card page hidden"></section>
+    <section id="p-select" class="page hidden"></section>
+    <section id="p-student" class="card page hidden"></section>
+  </div>
+</main>
+
+<dialog id="dlg">
+  <h4 id="dlgT"></h4>
+  <p id="dlgB"></p>
+  <p class="small" id="dlgN"></p>
+  <div class="btns"><button id="dlgNo"></button><button class="primary" id="dlgYes"></button></div>
+</dialog>
+<div id="toast"></div>
+
+<script>
+// ================= 文案 =================
+const I18N = {
+  zh: {
+    appName: '教务', title: '教务 · 西湖大学学生系统', back: '← 学生主页', logoAlt: '西湖大学',
+    refresh: '刷新', toDark: '切换到深色', toLight: '切换到浅色', langBtn: 'EN', langTip: 'Switch to English', openAms: '打开学校教务系统',
+    needLogin: '还没有登录，或者统一认证登录已过期。请先回到 <a href="/">学生主页</a> 登录，再回来这里。',
+    teachWeek: '教学周', weekN: n => `第 ${n} 周`, of: n => `/ ${n}`, notInSemester: '不在教学周内', currentSem: '当前学期',
+    openNow: '当前开放', noOpen: '现在没有开放的事项', goDo: '去办理',
+    tabs: { timetable: '我的课表', exams: '考试信息', select: '选课', student: '学籍信息' },
+    allWeeks: '全部周', thisWeek: '本周', prevWeek: '上一周', nextWeek: '下一周', weekOpt: n => `第 ${n} 周`,
+    days: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
+    credits: '学分', totalCredits: n => `共 ${n} 学分`, noCourse: '这个学期没有课', semStart: '开学', unit: n => `${n}`,
+    weeks: '周次', room: '地点', teacher: '教师',
+    noExam: '暂无未结束的考试安排', examsNote: '只显示还没结束的考试；已经考完的请到教务系统查成绩。',
+    student: { 姓名: '姓名', 姓名拼音: '拼音', 学号: '学号', 学院: '学院', 专业: '专业', 所在年级: '年级', 层次: '层次', 学生类别: '学生类别', 学制: '学制', 学习方式: '学习方式', 培养方案: '培养方案', 学籍状态: '学籍状态', 是否在籍: '是否在籍', 是否在校: '是否在校', 书院: '书院', 校区: '校区', 入学日期: '入学日期', 预计毕业日期: '预计毕业' },
+    studentNote: '只显示学业相关信息；证件号、联系方式、家庭信息等不在这里展示。',
+    noTurn: '现在没有开放的选课轮次', selectTime: '选课时间', dropTime: '退课时间', endsIn: '距离结束', startsIn: '距离开始', ended: '已结束',
+    d: '天', h: '时', m: '分', bulletin: '选课公告', rules: '选课规则',
+    selected: '已选课程', noSelected: '还没有选课', search: '搜课程名、课程代码或老师…', searchBtn: '搜索', total: n => `共 ${n} 个教学班`,
+    prev: '上一页', next: '下一页', page: (a, b) => `${a} / ${b}`,
+    add: '选课', drop: '退课', already: '已选', inAms: '去教务系统选', complex: '有分组/打包，需在教务系统选', conflict: '可能时间冲突', sameCourse: '已选同课程的其他班',
+    count: (a, b) => `已选 ${a} / ${b}`, notOpen: '现在不在选课时间',
+    confirmAddT: '确认选课', confirmDropT: '确认退课',
+    confirmAdd: n => `确定要选「${n}」吗？`, confirmDrop: n => `确定要退掉「${n}」吗？`,
+    confirmNote: '这会真的提交到学校教务系统，和在教务系统里点按钮效果一样。',
+    yes: '确定', no: '取消', working: '正在提交…',
+    addOk: n => `已选上「${n}」`, dropOk: n => `已退掉「${n}」`, failed: '没成功：', pending: '教务系统还没给出结果，请稍后刷新已选课程确认',
+    loadFail: '加载失败：',
+  },
+  en: {
+    appName: 'Academics', title: 'Academics · Westlake Student Home', back: '← Student Home', logoAlt: 'Westlake University',
+    refresh: 'Refresh', toDark: 'Switch to dark', toLight: 'Switch to light', langBtn: '中', langTip: '切换到中文', openAms: 'Open the university’s academic system',
+    needLogin: 'You’re not signed in, or your SSO session has expired. Please sign in on the <a href="/">Student Home</a> page first, then come back.',
+    teachWeek: 'Teaching week', weekN: n => `Week ${n}`, of: n => `/ ${n}`, notInSemester: 'Not in a teaching week', currentSem: 'Current term',
+    openNow: 'Open now', noOpen: 'Nothing is open right now', goDo: 'Go',
+    tabs: { timetable: 'My Timetable', exams: 'Exams', select: 'Course Enrollment', student: 'Student Record' },
+    allWeeks: 'All weeks', thisWeek: 'This week', prevWeek: 'Previous', nextWeek: 'Next', weekOpt: n => `Week ${n}`,
+    days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    credits: 'credits', totalCredits: n => `${n} credits in total`, noCourse: 'No classes this term', semStart: 'Starts', unit: n => `${n}`,
+    weeks: 'Weeks', room: 'Room', teacher: 'Teacher',
+    noExam: 'No upcoming exams', examsNote: 'Only exams that haven’t ended are shown. Check grades in the academic system.',
+    student: { 姓名: 'Name', 姓名拼音: 'Pinyin', 学号: 'Student ID', 学院: 'School', 专业: 'Major', 所在年级: 'Cohort', 层次: 'Level', 学生类别: 'Category', 学制: 'Program length', 学习方式: 'Study mode', 培养方案: 'Program plan', 学籍状态: 'Status', 是否在籍: 'Enrolled', 是否在校: 'On campus', 书院: 'College', 校区: 'Campus', 入学日期: 'Entry date', 预计毕业日期: 'Expected graduation' },
+    studentNote: 'Only academic fields are shown; ID numbers, contact details and family information are not displayed here.',
+    noTurn: 'No enrollment round is open right now', selectTime: 'Add', dropTime: 'Drop', endsIn: 'Ends in', startsIn: 'Starts in', ended: 'Ended',
+    d: 'd', h: 'h', m: 'm', bulletin: 'Announcement', rules: 'Rules',
+    selected: 'Selected courses', noSelected: 'No courses selected yet', search: 'Search course name, code or teacher…', searchBtn: 'Search', total: n => `${n} classes`,
+    prev: 'Prev', next: 'Next', page: (a, b) => `${a} / ${b}`,
+    add: 'Add', drop: 'Drop', already: 'Selected', inAms: 'Enroll in AMS', complex: 'Has groups/packages — enroll in AMS', conflict: 'Possible time clash', sameCourse: 'Another class of this course is selected',
+    count: (a, b) => `${a} / ${b} enrolled`, notOpen: 'Enrollment is not open right now',
+    confirmAddT: 'Add course', confirmDropT: 'Drop course',
+    confirmAdd: n => `Add “${n}”?`, confirmDrop: n => `Drop “${n}”?`,
+    confirmNote: 'This is submitted to the university’s academic system for real — same as clicking the button there.',
+    yes: 'Confirm', no: 'Cancel', working: 'Submitting…',
+    addOk: n => `Added “${n}”`, dropOk: n => `Dropped “${n}”`, failed: 'Didn’t work: ', pending: 'No result yet — refresh your selected courses in a moment to check',
+    loadFail: 'Failed to load: ',
+  },
+};
+let LANG = document.documentElement.lang === 'en' ? 'en' : 'zh';
+const t = k => I18N[LANG][k];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const L = o => o ? (LANG === 'en' ? (o.en || o.zh) : (o.zh || o.en)) || '' : '';
+
+const G = {
+  calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  refresh:  '<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4"/>',
+  sun:      '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+  moon:     '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>',
+  ext:      '<path d="M14 4h6v6M20 4l-9 9M18 14v4.5A1.5 1.5 0 0 1 16.5 20h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/>',
+  select:   '<path d="M4 6h10M4 12h10M4 18h7"/><path d="m15.5 17 2.2 2.2L22 15"/>',
+  doc:      '<path d="M7 3h7l5 5v11.5A1.5 1.5 0 0 1 17.5 21h-10A1.5 1.5 0 0 1 6 19.5v-15A1.5 1.5 0 0 1 7.5 3z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+  user:     '<circle cx="12" cy="8.2" r="3.9"/><path d="M4.6 20.2c.8-3.6 3.7-5.6 7.4-5.6s6.6 2 7.4 5.6"/>',
+  exam:     '<path d="M9 4h6M8 4H6.5A1.5 1.5 0 0 0 5 5.5v14A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-14A1.5 1.5 0 0 0 17.5 4H16"/><rect x="9" y="2.5" width="6" height="3" rx="1"/><path d="m9 13 2 2 4-4"/>',
+};
+const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${G[k]}</svg>`;
+const ico = (k, c, cls = '') => `<span class="ico ${cls}" style="--c:${c}">${svg(k)}</span>`;
+const C = ['#2F6FEB', '#0E9384', '#E8710A', '#8E4EC6', '#2E9E5B', '#D6409F', '#C98A00', '#0891B2', '#5B5BD6', '#E5484D', '#5B6B7F'];
+const colorOf = s => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return C[h % C.length]; };
+
+// ================= 请求 =================
+class NeedLogin extends Error {}
+async function api(path, opts = {}) {
+  const r = await fetch('/api/ams/' + path, opts);
+  if (r.status === 401) { const j = await r.json().catch(() => ({})); throw new NeedLogin(j.error || ''); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.error || r.status); e.code = j.code; throw e; }
+  return j;
+}
+function showNeedLogin() { $('app').classList.add('hidden'); const n = $('needLogin'); n.classList.remove('hidden'); n.innerHTML = t('needLogin'); }
+const fail = (el, e) => { if (e instanceof NeedLogin) return showNeedLogin(); el.innerHTML = `<div class="err">${esc(t('loadFail') + e.message)}</div>`; };
+let toastTimer;
+function toast(msg, kind = '') { const el = $('toast'); el.textContent = msg; el.className = 'on ' + kind; clearTimeout(toastTimer); toastTimer = setTimeout(() => el.className = '', 3800); }
+
+// ================= 概览 =================
+let overview = null;
+async function loadOverview(refresh) {
+  try { overview = await api('overview' + (refresh ? '?refresh' : '')); renderOverview(); }
+  catch (e) { fail($('week'), e); $('open').innerHTML = ''; }
+}
+function renderOverview() {
+  const o = overview; if (!o) return;
+  $('week').innerHTML = o.inSemester && o.week
+    ? `<div class="muted small">${esc(t('teachWeek'))} · ${esc(o.semester || '')}</div>
+       <div class="big">${esc(t('weekN')(o.week))}<small>${esc(t('of')(o.lastWeek || '?'))}</small></div>
+       <div class="bar"><i style="width:${Math.min(100, Math.round(o.week / (o.lastWeek || o.week) * 100))}%"></i></div>`
+    : `<div class="muted small">${esc(t('currentSem'))} · ${esc(o.semester || '—')}</div><div class="big" style="font-size:20px">${esc(t('notInSemester'))}</div>`;
+  const items = o.open || [];
+  $('open').innerHTML = `<h3>${esc(t('openNow'))}</h3>` + (items.length ? `<div class="opens">${items.map(x => {
+    const c = x.url === '#select' ? '#E8710A' : colorOf(x.zh);
+    const ext = x.url.startsWith('#') ? '' : ' target="_blank" rel="noopener"';
+    return `<a class="open" style="--c:${c}" href="${esc(x.url)}"${ext}>${ico(x.url === '#select' ? 'select' : 'doc', c)}<div><div class="n">${esc(LANG === 'en' ? x.en : x.zh)}</div><div class="d">${esc(x.start)} ~ ${esc(x.end)}</div></div></a>`;
+  }).join('')}</div>` : `<div class="empty">${esc(t('noOpen'))}</div>`);
+  renderTabs();
+}
+
+// ================= 标签页 =================
+const PAGES = ['timetable', 'exams', 'select', 'student'];
+let page = PAGES.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'timetable';
+const loaded = {};
+function renderTabs() {
+  const selOpen = (overview?.open || []).some(x => x.url === '#select');
+  $('tabs').innerHTML = PAGES.map(p => `<a href="#${p}" class="${p === page ? 'on' : ''}">${esc(t('tabs')[p])}${p === 'select' && selOpen ? '<span class="dot"></span>' : ''}</a>`).join('');
+}
+function show(p) {
+  page = p; renderTabs();
+  for (const x of PAGES) $('p-' + x).classList.toggle('hidden', x !== p);
+  if (!loaded[p]) { loaded[p] = true; LOAD[p](); } else RENDER[p]?.();
+}
+addEventListener('hashchange', () => { const p = location.hash.slice(1); if (PAGES.includes(p)) show(p); });
+
+// ================= 课表 =================
+let tt = null, ttWeek = null;  // ttWeek: null = 全部周
+const skel = n => Array.from({ length: n }, () => '<div class="skel"></div>').join('');
+async function loadTimetable(semester, refresh) {
+  const el = $('p-timetable');
+  if (!tt) el.innerHTML = skel(6);
+  try {
+    tt = await api('timetable?' + new URLSearchParams({ ...(semester ? { semester } : {}), ...(refresh ? { refresh: 1 } : {}) }));
+    const cw = curWeek(tt.semester); ttWeek = cw;
+    renderTimetable();
+  } catch (e) { fail(el, e); }
+}
+// “今天”按北京时间算（学校的周次、星期以北京时间为准）
+const bjNow = () => new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Shanghai' }));
+const day0 = s => { const d = new Date(s + 'T00:00:00'); const wd = (d.getDay() + 6) % 7; d.setDate(d.getDate() - wd); return d; };   // 学期第一周周一
+function curWeek(sem) {
+  const today = bjNow(); today.setHours(0, 0, 0, 0);
+  if (!sem || today < new Date(sem.start + 'T00:00:00') || today > new Date(sem.end + 'T23:59:59')) return null;
+  return Math.floor((today - day0(sem.start)) / 6048e5) + 1;
+}
+function renderTimetable() {
+  const el = $('p-timetable'); if (!tt) return;
+  const sem = tt.semester, acts = tt.activities;
+  const maxWeek = Math.max(1, ...acts.flatMap(a => a.weeks), Math.ceil((new Date(sem.end) - day0(sem.start)) / 6048e5));
+  const nowWeek = curWeek(sem);
+  const semName = s => LANG === 'en' ? (s.nameEn || s.nameZh) : s.nameZh;
+  let h = `<div class="ttbar">
+    <select id="semSel">${tt.semesters.map(s => `<option value="${s.id}" ${s.id === sem.id ? 'selected' : ''}>${esc(semName(s))}</option>`).join('')}</select>
+    <select id="weekSel"><option value="">${esc(t('allWeeks'))}</option>${Array.from({ length: maxWeek }, (_, i) => `<option value="${i + 1}" ${ttWeek === i + 1 ? 'selected' : ''}>${esc(t('weekOpt')(i + 1))}${nowWeek === i + 1 ? ' ★' : ''}</option>`).join('')}</select>
+    <button class="sm" id="wPrev" ${!ttWeek || ttWeek <= 1 ? 'disabled' : ''}>‹ ${esc(t('prevWeek'))}</button>
+    <button class="sm" id="wNow" ${!nowWeek ? 'disabled' : ''}>${esc(t('thisWeek'))}</button>
+    <button class="sm" id="wNext" ${!ttWeek || ttWeek >= maxWeek ? 'disabled' : ''}>${esc(t('nextWeek'))} ›</button>
+    <span class="grow"></span>
+    <span class="muted small">${esc(t('semStart'))} ${esc(sem.start)}${tt.credits != null && acts.length ? ' · ' + esc(t('totalCredits')(tt.credits)) : ''}</span>
+  </div>`;
+  if (!acts.length) { el.innerHTML = h + `<div class="empty">${esc(t('noCourse'))}</div>`; bindTT(); return; }
+
+  const shown = ttWeek ? acts.filter(a => a.weeks.includes(ttWeek)) : acts;
+  const days = shown.some(a => a.weekday === 7) || acts.some(a => a.weekday === 7) ? 7 : acts.some(a => a.weekday === 6) ? 6 : 5;
+  const maxUnit = Math.max(10, ...acts.map(a => a.endUnit));
+  const H = innerWidth < 900 ? 40 : 48;
+  // 每节课的时间：从课表里出现过的起止时间推出来
+  const ut = {};
+  for (const a of acts) { (ut[a.startUnit] ||= {}).s = a.startTime; (ut[a.endUnit] ||= {}).e = a.endTime; }
+  const weekMon = ttWeek ? new Date(day0(sem.start).getTime() + (ttWeek - 1) * 6048e5) : null;
+  const todayIdx = ttWeek && ttWeek === nowWeek ? (bjNow().getDay() + 6) % 7 : -1;
+
+  h += `<div class="tt" style="--days:${days};--h:${H}px"><div></div>`;
+  for (let d = 0; d < days; d++) {
+    const date = weekMon ? new Date(weekMon.getTime() + d * 864e5) : null;
+    h += `<div class="hd ${d === todayIdx ? 'today' : ''}">${esc(t('days')[d])}${date ? `<small>${date.getMonth() + 1}/${date.getDate()}</small>` : ''}</div>`;
+  }
+  h += `<div class="gut" style="height:${maxUnit * H}px">${Array.from({ length: maxUnit }, (_, i) => {
+    const u = ut[i + 1] || {};
+    return `<div style="top:${i * H}px;height:${H}px">${i + 1}${u.s ? `<small>${esc(u.s)}</small>` : ''}${u.e && !u.s ? `<small>${esc(u.e)}</small>` : ''}</div>`;
+  }).join('')}</div>`;
+  for (let d = 1; d <= days; d++) {
+    const list = (ttWeek ? shown : acts).filter(a => a.weekday === d).sort((a, b) => a.startUnit - b.startUnit || b.endUnit - a.endUnit);
+    // 重叠的课并排显示
+    const lanes = [], cluster = [];
+    let clEnd = 0, cl = [];
+    const flush = () => { const n = Math.max(1, ...cl.map(x => x.lane + 1)); cl.forEach(x => x.n = n); cl = []; };
+    for (const a of list) {
+      if (a.startUnit > clEnd) { flush(); lanes.length = 0; }
+      let lane = lanes.findIndex(e => e < a.startUnit); if (lane < 0) { lane = lanes.length; lanes.push(0); }
+      lanes[lane] = a.endUnit; const x = { a, lane }; cl.push(x); cluster.push(x); clEnd = Math.max(clEnd, a.endUnit);
+    }
+    flush();
+    h += `<div class="day ${d - 1 === todayIdx ? 'today' : ''}" style="height:${maxUnit * H}px">${cluster.map(({ a, lane, n }) => {
+      const c = colorOf(a.code);
+      const tip = [a.name, `${t('weeks')}: ${a.weeksStr}`, `${a.startTime}–${a.endTime}`, a.room, a.teachers.join('、')].filter(Boolean).join('\n');
+      return `<div class="blk" title="${esc(tip)}" style="--c:${c};top:${(a.startUnit - 1) * H + 2}px;height:${(a.endUnit - a.startUnit + 1) * H - 4}px;left:calc(${lane / n * 100}% + 1px);width:calc(${100 / n}% - 2px)">
+        <b>${esc(a.name)}</b>${esc((a.room || '').replace(/^云谷校区/, ''))}${!ttWeek ? `<br><span class="faint">${esc(a.weeksStr)}${LANG === 'en' ? ' wk' : '周'}</span>` : ''}</div>`;
+    }).join('')}</div>`;
+  }
+  h += `</div>`;
+  // 课程清单
+  const byCourse = new Map();
+  for (const a of acts) { const k = a.code; if (!byCourse.has(k)) byCourse.set(k, { ...a, slots: [] }); byCourse.get(k).slots.push(a); }
+  h += `<div class="courses">${[...byCourse.values()].map(c => `<div class="course" style="--c:${colorOf(c.code)}"><span class="sw"></span><div>
+      <div class="n">${esc(c.name)}</div>
+      <div class="m">${esc(c.code)} · ${esc(c.credits)} ${esc(t('credits'))}${c.type ? ' · ' + esc(c.type) : ''}</div>
+      <div class="m">${c.slots.map(s => `${esc(t('days')[s.weekday - 1])} ${s.startUnit}-${s.endUnit} · ${esc(s.weeksStr)}${LANG === 'en' ? ' wk' : '周'}`).join('；')}${c.teachers.length ? ' · ' + esc(c.teachers.join('、')) : ''}</div>
+    </div></div>`).join('')}</div>`;
+  el.innerHTML = h; bindTT();
+}
+function bindTT() {
+  $('semSel').onchange = e => { tt = null; loadTimetable(e.target.value); };
+  const ws = $('weekSel'); if (!ws) return;
+  ws.onchange = e => { ttWeek = e.target.value ? Number(e.target.value) : null; renderTimetable(); };
+  $('wPrev').onclick = () => { ttWeek = Math.max(1, ttWeek - 1); renderTimetable(); };
+  $('wNext').onclick = () => { ttWeek = ttWeek + 1; renderTimetable(); };
+  $('wNow').onclick = () => { ttWeek = curWeek(tt.semester); renderTimetable(); };
+}
+
+// ================= 考试 =================
+let exams = null;
+async function loadExams(refresh) {
+  const el = $('p-exams'); if (!exams) el.innerHTML = skel(3);
+  try { exams = await api('exams' + (refresh ? '?refresh' : '')); renderExams(); } catch (e) { fail(el, e); }
+}
+function renderExams() {
+  const el = $('p-exams'); if (!exams) return;
+  const list = exams.exams || [];
+  let h = `<h3>${ico('exam', '#8E4EC6')}${esc(t('tabs').exams)}</h3>`;
+  if (!list.length) h += `<div class="empty">${esc(t('noExam'))}</div>`;
+  else {
+    const cols = [...new Set(list.flatMap(r => Object.keys(r)))];
+    h += `<div style="overflow-x:auto"><table><thead><tr>${cols.map(c => `<th>${esc(c.startsWith('#') || c === '_' ? '' : c)}</th>`).join('')}</tr></thead><tbody>${list.map(r => `<tr>${cols.map(c => `<td>${esc(r[c] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  }
+  h += `<p class="faint small" style="margin:12px 0 0">${esc(t('examsNote'))}</p>`;
+  el.innerHTML = h;
+}
+
+// ================= 学籍 =================
+let student = null;
+async function loadStudent(refresh) {
+  const el = $('p-student'); if (!student) el.innerHTML = skel(5);
+  try { student = await api('student' + (refresh ? '?refresh' : '')); renderStudent(); } catch (e) { fail(el, e); }
+}
+function renderStudent() {
+  const el = $('p-student'); if (!student) return;
+  const lab = t('student');
+  el.innerHTML = `<h3>${ico('user', '#2F6FEB')}${esc(t('tabs').student)}</h3>
+    <dl class="info">${Object.keys(lab).filter(k => student[k]).map(k => `<div><dt>${esc(lab[k])}</dt><dd>${esc(student[k])}</dd></div>`).join('')}</dl>
+    <p class="faint small" style="margin:12px 0 0">${esc(t('studentNote'))}</p>`;
+}
+
+// ================= 选课 =================
+const S = { turns: null, turn: null, selected: [], q: '', page: 1, result: null, counts: {}, busy: false };
+async function loadSelect() {
+  const el = $('p-select'); el.innerHTML = `<div class="card">${skel(4)}</div>`;
+  try {
+    S.turns = await api('cs/turns');
+    S.turn = S.turns.find(x => x.id === S.turn?.id) || S.turns[0] || null;
+    if (!S.turn) { el.innerHTML = `<div class="card"><div class="empty">${esc(t('noTurn'))}</div></div>`; return; }
+    renderSelect();
+    await Promise.all([loadSelected(), query(1)]);
+  } catch (e) { if (e instanceof NeedLogin) return showNeedLogin(); el.innerHTML = `<div class="card"><div class="err">${esc(t('loadFail') + e.message)}</div></div>`; }
+}
+// 教务系统的时间都是北京时间，不管这台电脑在哪个时区都按 +08:00 解析
+const bj = s => new Date(s.replace(' ', 'T') + '+08:00');
+const inRange = r => { if (!r) return false; const n = Date.now(); return n >= bj(r.startDateTime) && n <= bj(r.endDateTime); };
+const canAdd = () => inRange(S.turn?.select);
+const canDrop = () => inRange(S.turn?.drop);
+function countdown() {
+  const r = S.turn?.select; if (!r) return '';
+  const now = Date.now(), st = bj(r.startDateTime), en = bj(r.endDateTime);
+  const fmt = ms => { const m = Math.floor(ms / 6e4); const d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mm = m % 60; return (d ? `${d}${t('d')} ` : '') + `${h}${t('h')} ${mm}${t('m')}`; };
+  if (now < st) return `<div class="muted small">${esc(t('startsIn'))}</div><div class="big">${esc(fmt(st - now))}</div>`;
+  if (now <= en) return `<div class="muted small">${esc(t('endsIn'))}</div><div class="big">${esc(fmt(en - now))}</div>`;
+  return `<div class="big muted">${esc(t('ended'))}</div>`;
+}
+function renderSelect() {
+  const el = $('p-select'), tr = S.turn;
+  el.innerHTML = `
+    <div class="card" style="margin-bottom:14px">
+      <div class="turn">
+        <div>
+          <h3 style="margin-bottom:6px">${ico('select', '#E8710A')}${S.turns.length > 1 ? `<select id="turnSel">${S.turns.map(x => `<option value="${x.id}" ${x.id === tr.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : esc(tr.name)}
+            <span class="tag">${esc(tr.semesterName)}</span></h3>
+          <div class="muted small">${esc(t('selectTime'))}: ${esc(tr.select?.startDateTime?.slice(0, 16))} ~ ${esc(tr.select?.endDateTime?.slice(0, 16))}
+            &nbsp;·&nbsp; ${esc(t('dropTime'))}: ${esc(tr.drop?.startDateTime?.slice(0, 16))} ~ ${esc(tr.drop?.endDateTime?.slice(0, 16))}</div>
+          ${tr.bulletin ? `<details style="margin-top:8px"><summary>${esc(t('bulletin'))}</summary><pre>${esc(tr.bulletin)}</pre></details>` : ''}
+          ${tr.rules?.length ? `<details><summary>${esc(t('rules'))}</summary><pre>${esc(tr.rules.map(r => '· ' + r).join('\n'))}</pre></details>` : ''}
+        </div>
+        <div class="countdown" id="cd">${countdown()}</div>
+      </div>
+    </div>
+    <div class="sgrid">
+      <div class="card">
+        <h3><input type="search" id="csQ" placeholder="${esc(t('search'))}" value="${esc(S.q)}" style="flex:1;min-width:200px">
+          <button class="sm" id="csGo">${esc(t('searchBtn'))}</button></h3>
+        <div id="csList">${skel(6)}</div>
+      </div>
+      <div class="card side" id="csSel">${skel(4)}</div>
+    </div>`;
+  if ($('turnSel')) $('turnSel').onchange = e => { S.turn = S.turns.find(x => x.id === Number(e.target.value)); S.page = 1; renderSelect(); loadSelected(); query(1); };
+  const go = () => { S.q = $('csQ').value.trim(); query(1); };
+  $('csGo').onclick = go;
+  $('csQ').onkeydown = e => { if (e.key === 'Enter') go(); };
+  renderSelected(); if (S.result) renderResult();
+}
+setInterval(() => { const c = $('cd'); if (c && page === 'select') c.innerHTML = countdown(); }, 30e3);
+
+async function loadSelected() {
+  try { S.selected = await api('cs/selected?turn=' + S.turn.id); renderSelected(); if (S.result) renderResult(); }
+  catch (e) { if (e instanceof NeedLogin) return showNeedLogin(); $('csSel').innerHTML = `<div class="err">${esc(t('loadFail') + e.message)}</div>`; }
+}
+function renderSelected() {
+  const el = $('csSel'); if (!el || !S.selected) return;
+  const sum = S.selected.reduce((a, l) => a + (Number(l.credits) || 0), 0);
+  el.innerHTML = `<h3>${esc(t('selected'))}<span class="right">${S.selected.length ? esc(t('totalCredits')(sum)) : ''}</span></h3>` +
+    (S.selected.length ? S.selected.map(l => `<div class="sel">
+        <div class="n">${esc(LANG === 'en' ? (l.nameEn || l.name) : l.name)}</div>
+        <button class="sm danger" data-drop="${l.id}" ${canDrop() ? '' : 'disabled'}>${esc(t('drop'))}</button>
+        <div class="m">${esc(L(l.time))}${l.teachers.length ? ' · ' + esc(l.teachers.map(L).join('、')) : ''} · ${esc(l.credits)} ${esc(t('credits'))}</div>
+      </div>`).join('') : `<div class="empty">${esc(t('noSelected'))}</div>`);
+  el.querySelectorAll('[data-drop]').forEach(b => b.onclick = () => {
+    const l = S.selected.find(x => x.id === Number(b.dataset.drop)); doAddDrop('drop', l);
+  });
+}
+
+async function query(p) {
+  S.page = p; const el = $('csList'); if (el) el.innerHTML = skel(6);
+  try {
+    S.result = await api('cs/query?' + new URLSearchParams({ turn: S.turn.id, q: S.q, page: p }));
+    renderResult();
+    const ids = S.result.lessons.map(l => l.id);
+    if (ids.length) { const c = await api('cs/count?ids=' + ids.join(',')); Object.assign(S.counts, c); renderResult(); }
+  } catch (e) { if (e instanceof NeedLogin) return showNeedLogin(); if (el) el.innerHTML = `<div class="err">${esc(t('loadFail') + e.message)}</div>`; }
+}
+const overlaps = l => S.selected.some(s => s.id !== l.id && s.schedules.some(a => l.schedules.some(b => a.weekday === b.weekday && a.start <= b.end && b.start <= a.end)));
+function renderResult() {
+  const el = $('csList'); if (!el || !S.result) return;
+  const R = S.result, selIds = new Set(S.selected.map(l => l.id)), selCourses = new Set(S.selected.map(l => l.courseCode));
+  if (!R.lessons.length) { el.innerHTML = `<div class="empty">—</div>`; return; }
+  el.innerHTML = `<div class="muted small" style="margin-bottom:4px">${esc(t('total')(R.total))}</div>` + R.lessons.map(l => {
+    const n = S.counts[l.id], full = n != null && l.limit && n >= l.limit;
+    const sel = selIds.has(l.id);
+    let btn;
+    if (sel) btn = `<span class="tag ok">${esc(t('already'))}</span>`;
+    else if (l.pack || l.groups > 1) btn = `<a class="small" href="https://ams.westlake.edu.cn/student/for-std/course-select" target="_blank" rel="noopener" title="${esc(t('complex'))}">${esc(t('inAms'))} ↗</a>`;
+    else btn = `<button class="sm primary" data-add="${l.id}" ${canAdd() ? '' : `disabled title="${esc(t('notOpen'))}"`}>${esc(t('add'))}</button>`;
+    return `<div class="lesson">
+      <div>
+        <div class="n">${esc(LANG === 'en' ? (l.nameEn || l.name) : l.name)}<span class="code">${esc(l.code)}</span></div>
+        <div class="m"><span>${esc(L(l.time))}</span></div>
+        <div class="m"><span>${esc(l.teachers.map(L).join('、'))}</span><span>${esc(l.credits)} ${esc(t('credits'))}</span><span>${esc(L(l.type))}</span><span>${esc(L(l.dept))}</span>${l.exam?.zh ? `<span>${esc(L(l.exam))}</span>` : ''}${l.lang?.zh ? `<span>${esc(L(l.lang))}</span>` : ''}</div>
+        ${!sel && selCourses.has(l.courseCode) ? `<span class="tag warn">${esc(t('sameCourse'))}</span> ` : ''}${!sel && overlaps(l) ? `<span class="tag warn">${esc(t('conflict'))}</span>` : ''}
+        ${l.remark ? `<div class="m">${esc(l.remark)}</div>` : ''}
+      </div>
+      <div class="act">${btn}<span class="cnt ${full ? 'full' : ''}">${n != null ? esc(t('count')(n, l.limit ?? '∞')) : ''}</span></div>
+    </div>`;
+  }).join('') + (R.pages > 1 ? `<div class="pager"><button class="sm" id="pgPrev" ${R.page <= 1 ? 'disabled' : ''}>‹ ${esc(t('prev'))}</button><span>${esc(t('page')(R.page, R.pages))}</span><button class="sm" id="pgNext" ${R.page >= R.pages ? 'disabled' : ''}>${esc(t('next'))} ›</button></div>` : '');
+  el.querySelectorAll('[data-add]').forEach(b => b.onclick = () => doAddDrop('add', R.lessons.find(x => x.id === Number(b.dataset.add))));
+  if ($('pgPrev')) { $('pgPrev').onclick = () => query(R.page - 1); $('pgNext').onclick = () => query(R.page + 1); }
+}
+
+// 选课/退课：先弹确认框，用户点确定才真正提交
+function confirmBox(kind, name) {
+  return new Promise(res => {
+    const d = $('dlg');
+    $('dlgT').textContent = t(kind === 'add' ? 'confirmAddT' : 'confirmDropT');
+    $('dlgB').textContent = t(kind === 'add' ? 'confirmAdd' : 'confirmDrop')(name);
+    $('dlgN').textContent = t('confirmNote');
+    $('dlgYes').textContent = t('yes'); $('dlgNo').textContent = t('no');
+    $('dlgYes').className = kind === 'add' ? 'primary' : 'danger';
+    $('dlgYes').onclick = () => { d.close(); res(true); };
+    $('dlgNo').onclick = () => { d.close(); res(false); };
+    d.onclose = () => res(false);
+    d.showModal(); $('dlgNo').focus();
+  });
+}
+async function doAddDrop(kind, l) {
+  if (!l || S.busy) return;
+  const name = LANG === 'en' ? (l.nameEn || l.name) : l.name;
+  if (!await confirmBox(kind, name)) return;
+  S.busy = true; toast(t('working'));
+  document.querySelectorAll('[data-add],[data-drop]').forEach(b => b.disabled = true);
+  try {
+    const r = await api('cs/' + kind, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ turn: S.turn.id, lesson: l.id }) });
+    if (r.success) toast(t(kind === 'add' ? 'addOk' : 'dropOk')(name), 'ok');
+    else if (r.pending) toast(t('pending'));
+    else toast(t('failed') + (LANG === 'en' ? (r.messageEn || r.message) : r.message), 'bad');
+  } catch (e) {
+    if (e instanceof NeedLogin) { S.busy = false; return showNeedLogin(); }
+    toast(t('failed') + e.message, 'bad');
+  }
+  S.busy = false;
+  await loadSelected();
+  const c = await api('cs/count?ids=' + S.result.lessons.map(x => x.id).join(',')).catch(() => null);
+  if (c) Object.assign(S.counts, c);
+  renderResult();
+}
+
+const LOAD = { timetable: () => loadTimetable(), exams: () => loadExams(), select: () => loadSelect(), student: () => loadStudent() };
+const RENDER = { timetable: renderTimetable, exams: renderExams, select: () => { if (S.turns) { renderSelect(); renderResult(); } }, student: renderStudent };
+
+// ================= 主题 / 语言 =================
+const isDark = () => document.documentElement.dataset.theme === 'dark';
+function applyTheme() {
+  $('logo').src = isDark() ? '/img/westlake-logo-white.png' : '/img/westlake-logo-color.png';
+  const b = $('themeBtn'); b.innerHTML = ico(isDark() ? 'sun' : 'moon', '#5B6B7F'); b.title = b.ariaLabel = t(isDark() ? 'toLight' : 'toDark');
+}
+$('logo').onerror = () => { $('logo').style.display = 'none'; };
+$('themeBtn').onclick = () => { const next = isDark() ? 'light' : 'dark'; document.documentElement.dataset.theme = next; localStorage.setItem('theme', next); applyTheme(); };
+function applyStatic() {
+  document.documentElement.lang = LANG === 'en' ? 'en' : 'zh-CN';
+  document.title = t('title'); $('logo').alt = t('logoAlt');
+  document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = t(el.dataset.i18n));
+  const lb = $('langBtn'); lb.textContent = t('langBtn'); lb.title = lb.ariaLabel = t('langTip');
+  const rb = $('refreshBtn'); rb.innerHTML = ico('refresh', '#5B6B7F'); rb.title = rb.ariaLabel = t('refresh');
+  const al = $('amsLink'); al.innerHTML = ico('ext', '#0E9384'); al.title = al.ariaLabel = t('openAms');
+  applyTheme();
+}
+$('langBtn').onclick = () => {
+  LANG = LANG === 'en' ? 'zh' : 'en'; localStorage.setItem('lang', LANG);
+  applyStatic(); renderOverview(); RENDER[page]?.();
+  if (!$('needLogin').classList.contains('hidden')) showNeedLogin();
+};
+$('refreshBtn').onclick = () => {
+  loadOverview(true);
+  if (page === 'timetable') loadTimetable(tt?.semester?.id, true);
+  if (page === 'exams') loadExams(true);
+  if (page === 'student') loadStudent(true);
+  if (page === 'select') loadSelect();
+};
+addEventListener('resize', () => { if (page === 'timetable') renderTimetable(); });
+
+applyStatic();
+renderTabs();
+loadOverview();
+show(page);
+</script>
+</body>
+</html>

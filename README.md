@@ -39,6 +39,7 @@
 | 📋 **我的事务** | 待办 / 知会 / 已发 / 已办 |
 | 📢 **通知公告** | 最新 5 条，点开直达原文 |
 | 🎉 **校园活动** | 报名状态、截止时间、名额 |
+| 🎓 **教务** | 独立页面（常用 → 教务）：教学周与当前开放事项、按周看的课表、考试安排、学籍信息、选课（搜课、余量、已选、选课/退课，提交前确认） |
 | 🔗 **常用入口** | 30+ 个系统，中英文搜索，<kbd>/</kbd> 聚焦、<kbd>Enter</kbd> 打开 |
 | 🌓 **深色 / 浅色** | 默认跟随系统，可手动切换 |
 | 🌐 **中文 / English** | 全套双语，门户里有英文的内容也会切成英文 |
@@ -336,8 +337,11 @@ rm -rf ~/westlake-home ~/.local/share/westlake-home
   | `session.json` | 门户会话 cookie |
   | `sso.json` | 统一认证 / 网关的登录 cookie，用于免密续登 |
   | `portal-auth-url.json` | 门户跳转统一认证的固定地址，用于跳过门户前端加载 |
+  | `ams.json` | 教务系统（ams.westlake.edu.cn）会话 cookie |
 
-- 点主页右上角的“退出”，会删掉 `session.json` 和 `sso.json`。
+- 点主页右上角的“退出”，会删掉 `session.json`、`sso.json` 和 `ams.json`。
+- 教务页的学籍信息只显示学业相关字段，证件号、联系方式、家庭信息不取也不显示。
+- 选课 / 退课每次都要你在确认框里点“确定”才会提交，和在教务系统里点按钮一样；不提供自动抢课。
 - 本机模式只接受来自 `127.0.0.1` 的请求，并拒绝其他网站发来的写请求。
 
 > [!CAUTION]
@@ -353,7 +357,9 @@ rm -rf ~/westlake-home ~/.local/share/westlake-home
 | `login.mjs` | 快速登录：预热学校登录页、代填表单、拦截门户回跳直接换令牌、免密续登 |
 | `cdp.mjs` | 极简 Chrome DevTools Protocol 客户端 |
 | `portal.mjs` | 调用 my.westlake.edu.cn 门户接口，整理成主页数据（中英文） |
+| `ams.mjs` | 教务系统：用统一认证登录状态进入 ams.westlake.edu.cn，读取课表、考试、学籍、选课数据，提交选课 / 退课 |
 | `public/index.html` | 主页前端 |
+| `public/academic.html` | 教务页前端 |
 | `Dockerfile` · `deploy.sh` | 服务器部署 |
 | `scripts/fetch-logo.mjs` | 可选：下载学校校徽到本机 |
 
@@ -372,7 +378,7 @@ rm -rf ~/westlake-home ~/.local/share/westlake-home
 
 </details>
 
-门户接口没有公开文档，学校升级后可能失效，需要跟着改 `portal.mjs`。欢迎提 Issue 和 PR。
+门户和教务系统的接口都没有公开文档，学校升级后可能失效，需要跟着改 `portal.mjs` / `ams.mjs`。欢迎提 Issue 和 PR。
 
 ## 📄 许可
 

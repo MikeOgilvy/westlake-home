@@ -12,6 +12,7 @@ import os from 'node:os';
 import { launchChrome, connect, findChrome } from './cdp.mjs';
 import * as P from './portal.mjs';
 import { FastLogin } from './login.mjs';
+import { Ams, AmsAuthError } from './ams.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 8731);
@@ -52,7 +53,7 @@ function dropSession(reason, { byUser = false } = {}) {
   useSession(null);
   try { rmSync(SESSION_FILE); } catch {}
   // 过期：先试免密重新登录；用户主动退出：连统一认证的登录也一起忘掉，再预热一张空表单
-  if (byUser) { fast.clearSso(); fast.close().then(() => setTimeout(warm, 300)); }
+  if (byUser) { fast.clearSso(); ams.clear(); amsCache.clear(); fast.close().then(() => setTimeout(warm, 300)); }
   else setTimeout(warm, 0);
 }
 if (existsSync(SESSION_FILE)) { try { useSession(JSON.parse(readFileSync(SESSION_FILE, 'utf8'))); } catch {} }
@@ -65,10 +66,12 @@ async function verifyCookies(mine) {
   try { await P.makeClient(new P.Jar(candidate.cookies)).get('/service/organization/personal-setting/info'); return candidate; }
   catch { return null; }
 }
+const ams = new Ams({ dataDir: DATA, loadSso: () => fast.loadSso() });
 const fast = new FastLogin({
   profileDir: join(DATA, 'chrome-fast'), verify: verifyCookies,
   authUrlFile: join(DATA, 'portal-auth-url.json'), ssoFile: join(DATA, 'sso.json'),
   onSilent: s => { useSession(s); saveSession(); console.log('[fast] 免密登录成功'); },
+  afterLogin: async b => { const t0 = Date.now(); const ok = await ams.collectFrom(b); console.log(`[ams] 教务会话${ok ? '已获取' : '获取失败'}（${Date.now() - t0}ms）`); },
 });
 // 没登录就马上在后台预热（有上次的统一认证登录就顺便免密登录）
 const warm = () => { if (!session) fast.prepare().catch(e => console.log('[fast] 预热失败：', e.message)); };
@@ -148,6 +151,16 @@ async function fetchSummary(api, lang) {
   return data;
 }
 
+// ---------------- 教务缓存 ----------------
+const amsCache = new Map();
+async function amsCached(key, fn, refresh) {
+  const c = amsCache.get(key);
+  if (!refresh && c && Date.now() - c.at < 5 * 60e3) return c.data;
+  const data = await fn();
+  amsCache.set(key, { at: Date.now(), data });
+  return data;
+}
+
 // ---------------- 保活 ----------------
 // 实测 TK_EXP（约登录后 15 分钟）过了接口照样能用，但网关会话闲置久了大概率会被回收，
 // 所以每 5 分钟轻轻调一次接口。真失效了就清掉会话，页面会提示重新登录。
@@ -219,6 +232,32 @@ const server = http.createServer(async (req, res) => {
       if (!a) { res.writeHead(404); return res.end(); }
       res.writeHead(200, { 'Content-Type': a.type, 'Cache-Control': 'private, max-age=3600' });
       return res.end(a.buf);
+    }
+    // ---------- 教务系统 ----------
+    if (url.pathname.startsWith('/api/ams/')) {
+      if (!session) return json(res, 401, { error: '未登录' });
+      const r = url.pathname.slice(9), q = url.searchParams;
+      const send = async fn => {
+        try { return json(res, 200, await fn()); }
+        catch (e) { return json(res, e instanceof AmsAuthError ? 401 : 502, { error: e.message, code: e.code || null }); }
+      };
+      if (r === 'overview') return send(() => amsCached('overview', () => ams.overview(), q.has('refresh')));
+      if (r === 'timetable') return send(() => amsCached('tt:' + (q.get('semester') || ''), () => ams.timetable(q.get('semester')), q.has('refresh')));
+      if (r === 'student') return send(() => amsCached('student', () => ams.studentInfo(), q.has('refresh')));
+      if (r === 'exams') return send(() => amsCached('exams', () => ams.exams(), q.has('refresh')));
+      if (r === 'cs/turns') return send(() => ams.csTurns());
+      if (r === 'cs/selected') return send(() => ams.csSelected(Number(q.get('turn'))));
+      if (r === 'cs/query') return send(() => ams.csQuery(Number(q.get('turn')), { keyword: (q.get('q') || '').slice(0, 60), page: Math.max(1, Number(q.get('page')) || 1), size: 20 }));
+      if (r === 'cs/count') return send(() => ams.csCount((q.get('ids') || '').split(',').filter(x => /^\d+$/.test(x)).slice(0, 100)));
+      if ((r === 'cs/add' || r === 'cs/drop') && req.method === 'POST') {
+        if (!/application\/json/.test(req.headers['content-type'] || '')) { res.writeHead(415); return res.end(); }
+        const body = await readJson(req).catch(() => null);
+        const turn = Number(body?.turn), lesson = Number(body?.lesson);
+        if (!turn || !lesson) return json(res, 400, { error: '参数不对' });
+        console.log(`[ams] ${r === 'cs/add' ? '选课' : '退课'} turn=${turn} lesson=${lesson}`);
+        return send(async () => { const out = await ams.csAddDrop(r === 'cs/add' ? 'add' : 'drop', turn, lesson); console.log('[ams] 结果', JSON.stringify(out)); return out; });
+      }
+      return json(res, 404, { error: 'not found' });
     }
     // 静态文件
     let p = url.pathname === '/' ? '/index.html' : url.pathname;

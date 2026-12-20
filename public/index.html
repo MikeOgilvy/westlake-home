@@ -217,7 +217,7 @@ const I18N = {
     updated: '数据更新于 ', fetchFail: '取数据失败：',
     footer: '链接取自 my.westlake.edu.cn 学生门户；<kbd>/</kbd> 搜索 · <kbd>Enter</kbd> 打开第一项 · <kbd>Esc</kbd> 清空',
     today: '今天', yesterday: '昨天', tomorrow: '明天',
-    sections: ['常用', '学术与学习', '学生事务', '部门网站'],
+    sections: ['常用', '学术与学习', '学生事务', '部门网站'], localPage: '本站 · 自建页面',
   },
   en: {
     appName: 'Student Home', title: 'Westlake Student Home', logoAlt: 'Westlake University',
@@ -243,7 +243,7 @@ const I18N = {
     updated: 'Updated ', fetchFail: 'Failed to load: ',
     footer: 'Links from the my.westlake.edu.cn student portal · <kbd>/</kbd> search · <kbd>Enter</kbd> open first · <kbd>Esc</kbd> clear',
     today: 'Today', yesterday: 'Yesterday', tomorrow: 'Tomorrow',
-    sections: ['Frequently Used', 'Academics & Learning', 'Student Affairs', 'Departments'],
+    sections: ['Frequently Used', 'Academics & Learning', 'Student Affairs', 'Departments'], localPage: 'Built-in page',
   },
 };
 let LANG = document.documentElement.lang === 'en' ? 'en' : 'zh';
@@ -314,6 +314,7 @@ const LINKS = [
     ["网办大厅", "Online Office Hall", "https://one.westlake.edu.cn/taskcenter/workflow/appall", null, "one 流程 办事 workflow", "apps", "orange"],
     ["Canvas 学习系统", "Canvas", "https://canvas.westlake.edu.cn", null, "canvas 课程 作业 course", "brand:canvas", "red"],
     ["学生信息系统 SIS", "Student Information System", SIS("NUI_FRAMEWORK.PT_LANDINGPAGE.GBL"), null, "sis 成绩 选课 grades", "idcard", "indigo"],
+    ["教务（课表·考试·选课）", "Academics (timetable, exams, enrollment)", "/academic.html", null, "教务 课表 考试 选课 学籍 教学周 ams timetable exam enroll course select", "gradcap", "orange"],
     ["教务系统", "Academic Management System", "https://ams.westlake.edu.cn/", null, "ams 教务 academic", "calendar", "teal"],
     ["预约中心", "Reservation Center", "https://booking.westlake.edu.cn/yy-sys/pc/home", null, "booking 场地 预约 reserve room", "clock", "amber"],
     ["知识库 WeDrive", "WeDrive", "https://wedrive.westlake.edu.cn", null, "wedrive 网盘 文档 drive", "cloud", "cyan"],
@@ -363,7 +364,8 @@ function renderLinks() {
     for (const [zh, en, url, urlEn, tags, icon, color = 'slate'] of items) {
       const href = LANG === 'en' ? (urlEn || url) : url;
       const a = document.createElement('a');
-      a.className = 'tile'; a.href = href; a.target = '_blank'; a.rel = 'noopener';
+      const local = href.startsWith('/');   // 本站页面（例如自建的教务页）在当前标签打开
+      a.className = 'tile'; a.href = href; if (!local) { a.target = '_blank'; a.rel = 'noopener'; }
       a.style.setProperty('--c', C[color]);
       a.dataset.k = [zh, en, tags, href].join(' ').toLowerCase();   // 两种语言都能搜
       // 图标可以是线条图形名，也可以是 "brand:名字"（官方品牌图标，例如 Canvas）
@@ -372,7 +374,7 @@ function renderLinks() {
       a.innerHTML = `${iconHtml}<div class="txt"><div class="name"></div><div class="sub"></div></div>`;
       a.querySelector('.name').textContent = LANG === 'en' ? en : zh;
       a.querySelector('.name').title = LANG === 'en' ? en : zh;
-      a.querySelector('.sub').textContent = new URL(href).hostname;
+      a.querySelector('.sub').textContent = local ? t('localPage') : new URL(href).hostname;
       grid.appendChild(a);
     }
     root.appendChild(sec);
@@ -390,7 +392,7 @@ function filter() {
 }
 q.addEventListener('input', filter);
 q.addEventListener('keydown', e => {
-  if (e.key === 'Enter') { const a = root.querySelector('a.tile:not(.hidden)'); if (a) window.open(a.href, '_blank', 'noopener'); }
+  if (e.key === 'Enter') { const a = root.querySelector('a.tile:not(.hidden)'); if (a) a.target ? window.open(a.href, '_blank', 'noopener') : location.assign(a.href); }
   if (e.key === 'Escape') { q.value = ''; filter(); }
 });
 document.addEventListener('keydown', e => { if (e.key === '/' && document.activeElement !== q) { e.preventDefault(); q.focus(); } });
