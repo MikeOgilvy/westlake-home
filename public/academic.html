@@ -173,6 +173,16 @@
   label.opt:hover { background: var(--soft); }
   label.opt input { margin-top: 3px; accent-color: var(--accent); }
   label.opt select { margin-top: 6px; max-width: 100%; }
+  #sylDlg { max-width: 1000px; width: calc(100% - 40px); max-height: calc(100vh - 30px); overflow: auto; }
+  iframe.sylf { width: 100%; height: calc(100vh - 190px); min-height: 420px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+  .sylx { display: grid; gap: 4px; font-size: 13.5px; margin-bottom: 10px; }
+  .sylx b { color: var(--muted); font-weight: 600; margin-right: 8px; }
+  button.syl { color: var(--muted); }
+  a.btnlink { display: inline-flex; align-items: center; padding: 3px 10px; font-size: 13px; border-radius: 8px; border: 1px solid var(--line); text-decoration: none; background: var(--card); white-space: nowrap; }
+  a.btnlink:hover { border-color: var(--accent); }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; padding: 3px 10px; font-size: 13px; background: var(--card); color: var(--muted); }
+  .seg button.on { background: var(--text); color: var(--card); }
   #ttDlg { max-width: 1100px; width: calc(100% - 40px); max-height: calc(100vh - 40px); overflow: auto; }
   dialog::backdrop { background: rgb(0 0 0 / .4); backdrop-filter: blur(2px); }
   dialog h4 { margin: 0 0 10px; font-size: 17px; }
@@ -261,6 +271,14 @@
   <div class="err" id="pickErr" style="padding:0"></div>
   <div class="btns"><button id="pickNo"></button><button class="primary" id="pickYes"></button></div>
 </dialog>
+<dialog id="sylDlg">
+  <div class="ttbar" style="margin-bottom:10px">
+    <div style="min-width:0"><h4 id="sylT" style="margin:0"></h4><div class="muted small" id="sylSub"></div></div>
+    <span class="grow"></span><span id="sylTools" class="btnrow"></span>
+    <button class="ghost" id="sylClose" aria-label="close" style="font-size:20px;line-height:1;padding:2px 8px">×</button>
+  </div>
+  <div id="sylBody"></div>
+</dialog>
 <dialog id="ttDlg"><div id="ttDlgBody"></div></dialog>
 <div id="toast"></div>
 
@@ -287,6 +305,8 @@ const I18N = {
     fCourse: '课程名称 / 代码', fLesson: '教学班代码', fTeacher: '授课教师', fWeek: '上课星期', fDept: '开课院系', fType: '课程类型', fCredit: '学分', fSeat: '仅看有余量', fReset: '重置', noRetake: '没有需要重修的课程', noFav: '收藏夹是空的，点课程右边的 ☆ 收藏',
     prev: '上一页', next: '下一页', page: (a, b) => `${a} / ${b}`,
     add: '选课', drop: '退课', submit: '确定提交',
+    syl: '大纲', sylTip: '查看课程大纲', sylTitle: '课程大纲', sylOpen: '新窗口打开', sylDownload: '下载', sylBook: '教材', sylRef: '参考书',
+    sylNoFile: '这门课的大纲不是以文件形式上传的，请在教务系统里查看。', sylNone: '这门课还没有上传教学大纲。',
     fav: '收藏', unfav: '取消收藏', favOk: '已收藏', unfavOk: '已取消收藏', unfavT: '取消收藏', unfavPack: '这是打包收藏的，下面这些会一起取消收藏：',
     favNote: '收藏会同步到教务系统的“我的收藏”，可以随时取消，不影响选课结果。', favPackT: '打包收藏',
     packTag: '打包课', groupTag: n => `${n} 个分组`, groupN: n => `第 ${n} 组`,
@@ -320,6 +340,8 @@ const I18N = {
     fCourse: 'Course name / code', fLesson: 'Class code', fTeacher: 'Teacher', fWeek: 'Weekday', fDept: 'Department', fType: 'Course type', fCredit: 'Credits', fSeat: 'Seats left only', fReset: 'Reset', noRetake: 'No courses to retake', noFav: 'No favorites yet — click ☆ next to a class',
     prev: 'Prev', next: 'Next', page: (a, b) => `${a} / ${b}`,
     add: 'Add', drop: 'Drop', submit: 'Submit',
+    syl: 'Syllabus', sylTip: 'View the syllabus', sylTitle: 'Syllabus', sylOpen: 'Open in new tab', sylDownload: 'Download', sylBook: 'Textbook', sylRef: 'References',
+    sylNoFile: 'This syllabus isn’t an uploaded file — view it in the academic system.', sylNone: 'No syllabus has been uploaded for this class yet.',
     fav: 'Favorite', unfav: 'Unfavorite', favOk: 'Added to favorites', unfavOk: 'Removed from favorites', unfavT: 'Remove favorite', unfavPack: 'These were saved as a package and will all be removed:',
     favNote: 'Favorites sync to “My Favorites” in the academic system. You can remove them anytime; enrollment isn’t affected.', favPackT: 'Save package to favorites',
     packTag: 'Package', groupTag: n => `${n} groups`, groupN: n => `Group ${n}`,
@@ -827,11 +849,12 @@ function renderLessons(el, list, paged) {
         ${packsOf(l).length ? `<span class="tag">${esc(t('packTag'))}</span> ` : ''}${l.groupList.length > 1 ? `<span class="tag">${esc(t('groupTag')(l.groupList.length))}</span> ` : ''}${!sel && selCourses.has(l.courseCode) ? `<span class="tag warn">${esc(t('sameCourse'))}</span> ` : ''}${!sel && overlaps(l) ? `<span class="tag warn">${esc(t('conflict'))}</span>` : ''}
         ${l.remark ? `<div class="m">${esc(l.remark)}</div>` : ''}
       </div>
-      <div class="act"><div class="btnrow">${S.fav ? `<button class="star ${favIds().has(l.id) ? 'on' : ''}" data-fav="${l.id}" title="${esc(t(favIds().has(l.id) ? 'unfav' : 'fav'))}" aria-label="${esc(t(favIds().has(l.id) ? 'unfav' : 'fav'))}">${favIds().has(l.id) ? '★' : '☆'}</button>` : ''}${btn}</div><span class="cnt ${full ? 'full' : ''}">${n != null ? esc(t('count')(n, l.limit ?? '∞')) : ''}</span></div>
+      <div class="act"><div class="btnrow">${l.hasTs || l.hasCs ? `<button class="sm syl" data-syl="${l.id}" title="${esc(t('sylTip'))}">${esc(t('syl'))}</button>` : ''}${S.fav ? `<button class="star ${favIds().has(l.id) ? 'on' : ''}" data-fav="${l.id}" title="${esc(t(favIds().has(l.id) ? 'unfav' : 'fav'))}" aria-label="${esc(t(favIds().has(l.id) ? 'unfav' : 'fav'))}">${favIds().has(l.id) ? '★' : '☆'}</button>` : ''}${btn}</div><span class="cnt ${full ? 'full' : ''}">${n != null ? esc(t('count')(n, l.limit ?? '∞')) : ''}</span></div>
     </div>`;
   }).join('') + (pages > 1 ? `<div class="pager"><button class="sm" data-pg="-1" ${S.page <= 1 ? 'disabled' : ''}>‹ ${esc(t('prev'))}</button><span>${esc(t('page')(S.page, pages))}</span><button class="sm" data-pg="1" ${S.page >= pages ? 'disabled' : ''}>${esc(t('next'))} ›</button></div>` : '');
   el.querySelectorAll('[data-add]').forEach(b => b.onclick = () => doAddDrop('add', list.find(x => x.id === Number(b.dataset.add))));
   el.querySelectorAll('[data-fav]').forEach(b => b.onclick = () => toggleFav(list.find(x => x.id === Number(b.dataset.fav))));
+  el.querySelectorAll('[data-syl]').forEach(b => b.onclick = () => openSyllabus(list.find(x => x.id === Number(b.dataset.syl))));
   el.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => { S.page += Number(b.dataset.pg); renderLessons(el, list, paged); el.scrollIntoView({ block: 'nearest' }); });
 }
 
@@ -959,6 +982,38 @@ async function pickPack(l, mode = 'add') {
   };
   const r = await pickBox(t(mode === 'fav' ? 'favPackT' : 'pickPackT'), draw, read, mode);
   if (r) (mode === 'fav' ? favSubmit : p => submit('add', p, p.items.map(it => nm(byId.get(it.lesson))).join('、')))(r);
+}
+
+// 课程大纲：弹窗里直接预览老师上传的 PDF；有中英文两份时可以切换
+const amsSylUrl = l => l.hasTs ? `/student/for-std/lesson-search/teaching-syllabus-${LANG === 'en' ? 'en' : 'zh'}/page/form/${l.id}?jumpToPreview=true` : `/student/for-std/lesson-search/course-syllabus/${l.courseId}?jumpToPreview=true`;
+async function openSyllabus(l) {
+  if (!l) return;
+  const d = $('sylDlg'), body = $('sylBody');
+  $('sylT').textContent = t('sylTitle') + ' · ' + nm(l);
+  $('sylSub').textContent = [l.code, l.teachers.map(L).join('、')].filter(Boolean).join(' · ');
+  $('sylTools').innerHTML = ''; body.innerHTML = skel(6);
+  $('sylClose').onclick = () => d.close();
+  d.onclose = () => { body.innerHTML = ''; };
+  d.showModal();
+  let info;
+  try { info = l.hasTs ? await api('cs/syllabus?lesson=' + l.id) : { found: false, files: {} }; }
+  catch (e) { if (e instanceof NeedLogin) { d.close(); return showNeedLogin(); } return fail(body, e, amsSylUrl(l)); }
+  const langs = ['zh', 'en'].filter(k => info.files?.[k]);
+  const extra = [info.book && `<div><b>${esc(t('sylBook'))}</b>${esc(L(info.book))}</div>`, info.reference && `<div><b>${esc(t('sylRef'))}</b>${esc(L(info.reference))}</div>`,
+                 info.textbooks?.length && `<div><b>${esc(t('sylBook'))}</b>${esc(info.textbooks.join('；'))}</div>`].filter(Boolean).join('');
+  if (!langs.length) {
+    body.innerHTML = (extra ? `<div class="sylx">${extra}</div>` : '') + `<div class="empty">${esc(t(info.found ? 'sylNoFile' : 'sylNone'))}</div><div style="text-align:center">${goAms(amsSylUrl(l))}</div>`;
+    return;
+  }
+  let cur = langs.includes(LANG) ? LANG : langs[0];
+  const draw = () => {
+    const src = `/api/ams/cs/syllabus-file?lesson=${l.id}&lang=${cur}`;
+    $('sylTools').innerHTML = (langs.length > 1 ? `<span class="seg">${langs.map(k => `<button class="${k === cur ? 'on' : ''}" data-sl="${k}">${k === 'zh' ? '中文' : 'English'}</button>`).join('')}</span>` : '') +
+      `<a class="sm btnlink" href="${src}" target="_blank" rel="noopener">${esc(t('sylOpen'))} ↗</a><a class="sm btnlink" href="${src}&download">${esc(t('sylDownload'))}</a>`;
+    $('sylTools').querySelectorAll('[data-sl]').forEach(b => b.onclick = () => { cur = b.dataset.sl; draw(); });
+    body.innerHTML = (extra ? `<div class="sylx">${extra}</div>` : '') + `<iframe class="sylf" src="${src}" title="${esc(t('sylTitle'))}"></iframe>`;
+  };
+  draw();
 }
 
 // 收藏 / 取消收藏（同步到教务系统的“我的收藏”；可以随时取消，所以不弹确认，打包一起取消时才确认）

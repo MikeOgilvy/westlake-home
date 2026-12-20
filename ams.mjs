@@ -266,6 +266,7 @@ export class Ams {
       time: { zh: l.dateTimePlace?.textZh || '', en: l.dateTimePlace?.textEn || '' }, limit: l.limitCount, campus: l.campus?.nameZh,
       remark: l.selectionRemark || l.scheduleRemark || null,
       groups: g.length, pack: !!l.coursePack, coursePackAssoc: l.coursePackAssoc ?? null,
+      courseId: l.course?.id ?? null, hasTs: !!l.hasTs, hasCs: !!l.hasCs,
       groupList: [...g].sort((a, b) => (a.no ?? 0) - (b.no ?? 0)).map(x => ({ id: x.id, no: x.no, name: x.name, limit: x.limitCount, time: { zh: x.dateTimePlace?.textZh || '', en: x.dateTimePlace?.textEn || '' } })),
       schedules: g.flatMap(x => x.schedules || []).map(s => ({ weekday: s.weekday, start: s.startUnit, end: s.endUnit })),
     };
@@ -320,6 +321,38 @@ export class Ams {
   async csFavorites(turnId) {
     const sid = await this.studentId();
     return (await this.cs(`/collections/${sid}/${turnId}`) || []).map(l => this.lesson_(l));
+  }
+
+  // 教学大纲：教务系统里大多是老师上传的 PDF（中文版、英文版各一份）
+  async syllabusData_(lessonId) {
+    this._syl = this._syl || new Map();
+    const c = this._syl.get(lessonId);
+    if (c && Date.now() - c.at < 30 * 60e3) return c.data;
+    const r = await this.get(`/student/for-std/lesson-search/get-teaching-syllabus-data/${lessonId}`);
+    const data = r.json?.model || null;
+    this._syl.set(lessonId, { at: Date.now(), data });
+    return data;
+  }
+  async syllabus(lessonId) {
+    lessonId = Number(lessonId);
+    const m = await this.syllabusData_(lessonId);
+    const f = x => x?.openKey ? { name: x.name, kb: x.sizeOfKb ?? Math.round((x.bytes || 0) / 1024) } : null;
+    const txt = (zh, en) => (zh || en) ? { zh: zh || en, en: en || zh } : null;
+    return {
+      lessonId, found: !!m, method: m?.syllabusInputMethod || null,
+      files: { zh: f(m?.fileInfo), en: f(m?.enFileInfo) },
+      book: txt(m?.bookZh, m?.bookEn), reference: txt(m?.referenceBookZh, m?.referenceBookEn),
+      textbooks: (m?.textbooks || []).map(t => t?.nameZh || t?.name || t?.nameEn).filter(Boolean),
+    };
+  }
+  // 按教学班编号在服务端找到文件再转发，不接受前端传来的文件 key
+  async syllabusFile(lessonId, lang) {
+    const m = await this.syllabusData_(Number(lessonId));
+    const fi = lang === 'en' ? (m?.enFileInfo || m?.fileInfo) : (m?.fileInfo || m?.enFileInfo);
+    if (!fi?.openKey) return null;
+    const r = await this.request('/student/file/common/download-by-open-key/' + encodeURIComponent(fi.openKey), { raw: true });
+    if (r.status !== 200) throw new Error('教务系统返回 ' + r.status);
+    return { buf: Buffer.from(await r.arrayBuffer()), type: r.headers.get('content-type') || fi.mimeType || 'application/octet-stream', name: fi.name || 'syllabus.pdf' };
   }
 
   // 全部教学班的已选人数（一次请求）

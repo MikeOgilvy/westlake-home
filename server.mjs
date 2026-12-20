@@ -252,6 +252,20 @@ const server = http.createServer(async (req, res) => {
       if (r === 'cs/retake') return send(() => ams.csRetake(Number(q.get('turn'))));
       if (r === 'cs/favorites') return send(() => ams.csFavorites(Number(q.get('turn'))));
       if (r === 'cs/counts') return send(() => ams.csCounts(Number(q.get('turn'))));
+      if (r === 'cs/syllabus') { const id = Number(q.get('lesson')); if (!id) return json(res, 400, { error: '参数不对' }); return send(() => ams.syllabus(id)); }
+      if (r === 'cs/syllabus-file') {
+        const id = Number(q.get('lesson')); if (!id) return json(res, 400, { error: '参数不对' });
+        try {
+          const f = await ams.syllabusFile(id, q.get('lang') === 'en' ? 'en' : 'zh');
+          if (!f) return json(res, 404, { error: '没有大纲文件' });
+          // 只把 PDF / 图片内嵌显示；其他类型一律当附件下载，避免把别的网页内容放到本站下面
+          const safe = /^(application\/pdf|image\/(png|jpeg|gif|webp))\b/i.test(f.type);
+          const disp = q.has('download') || !safe ? 'attachment' : 'inline';
+          res.writeHead(200, { 'Content-Type': safe ? f.type : 'application/octet-stream', 'Content-Length': f.buf.length, 'Cache-Control': 'private, max-age=600',
+            'Content-Disposition': `${disp}; filename="syllabus.pdf"; filename*=UTF-8''${encodeURIComponent(f.name)}`, 'X-Content-Type-Options': 'nosniff' });
+          return res.end(f.buf);
+        } catch (e) { return json(res, e instanceof AmsAuthError ? 401 : 502, { error: e.message }); }
+      }
       if (r === 'cs/packs') return send(() => ams.csPacks(Number(q.get('turn'))));
       if (r === 'cs/group-counts') return send(() => ams.csGroupCounts(Number(q.get('lesson'))));
       if (r === 'cs/drop-plan') return send(() => ams.dropPlan(Number(q.get('turn')), Number(q.get('lesson'))));
