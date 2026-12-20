@@ -89,28 +89,30 @@ export class Ams {
   }
 
   // ---------- 请求 ----------
-  async request(path, { method = 'GET', body, headers = {}, raw = false, retry = true } = {}) {
+  // locale：教务系统按 user_locale cookie 决定页面语言（和用户在教务系统里的设置无关），解析网页时固定指定语言
+  async request(path, { method = 'GET', body, headers = {}, raw = false, retry = true, locale = null } = {}) {
     if (!this.cookies.size) await this.acquire();
+    const jar = new Map(this.cookies); if (locale) jar.set('user_locale', locale);
     const res = await fetch(BASE + path, {
       method, redirect: 'manual', signal: AbortSignal.timeout(20000),
-      headers: { Cookie: [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; '), 'User-Agent': UA, Accept: 'application/json, text/html',
+      headers: { Cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; '), 'User-Agent': UA, Accept: 'application/json, text/html',
                  ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...headers },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    for (const line of res.headers.getSetCookie?.() || []) { const [p] = line.split(';'); const i = p.indexOf('='); if (i > 0) this.cookies.set(p.slice(0, i).trim(), p.slice(i + 1).trim()); }
+    for (const line of res.headers.getSetCookie?.() || []) { const [p] = line.split(';'); const i = p.indexOf('='); const k = p.slice(0, i).trim(); if (i > 0 && k !== 'user_locale') this.cookies.set(k, p.slice(i + 1).trim()); }
     const loc = res.headers.get('location') || '';
     const expired = (res.status >= 300 && res.status < 400 && /sso\/login|iam\.westlake|cas/.test(loc)) || res.status === 401;
     if (expired) {
       if (!retry) throw new AmsAuthError('教务系统会话失效');
       this.cookies.clear(); await this.acquire();
-      return this.request(path, { method, body, headers, raw, retry: false });
+      return this.request(path, { method, body, headers, raw, retry: false, locale });
     }
     if (raw) return res;
     const text = await res.text();
     if (!res.ok && !(res.status >= 300 && res.status < 400)) throw new Error(`教务系统返回 ${res.status}`);
     return { status: res.status, location: loc, text, json: (() => { try { return JSON.parse(text); } catch { return null; } })() };
   }
-  get(path) { return this.request(path); }
+  get(path, locale = null) { return this.request(path, { locale }); }
 
   // ---------- 数据 ----------
   async studentId() {
@@ -122,7 +124,7 @@ export class Ams {
   }
 
   async semesters() {
-    const html = (await this.get('/student/for-std/course-table')).text;
+    const html = (await this.get('/student/for-std/course-table', 'zh')).text;
     const m = html.match(/var semesters = JSON\.parse\(\s*'([\s\S]*?)'\s*\)/);
     if (!m) throw new Error('解析学期列表失败');
     const list = JSON.parse(m[1].replace(/\\"/g, '"').replace(/\\\\/g, '\\'));
@@ -131,23 +133,20 @@ export class Ams {
   }
 
   async overview() {
-    const [home, open] = await Promise.all([
+    const [home, open, menus] = await Promise.all([
       this.get('/portal-service/api/v1/home/index?identity=STUDENT'),
       this.get('/portal-service/api/v1/home/get-open-switch?identity=STUDENT'),
+      this.get('/portal-service/api/v1/common/home/get-all-menus?identity=STUDENT').catch(() => null),
     ]);
     const h = home.json?.data || {};
-    const today = new Date().toISOString().slice(0, 10);
-    const OPEN = {
-      'for-std-std-alteration-apply:menu': ['学籍异动申请', 'Student Status Change', '/student/for-std/std-alteration-apply'],
-      'for-std-course-select:menu': ['选课', 'Course Enrollment', '#select'],
-      'for-std-thesis-flow:menu': ['毕业论文(设计)', 'Undergraduate Thesis', '/student/for-std/thesis-flow'],
-      'for-std-exam-delay-apply:menu': ['缓考申请', 'Postponed Exam', '/student/for-std/exam-delay-apply'],
-      'for-std-major-diversion-apply:menu': ['专业确认申请', 'Major Declaration', '/student/for-std/major-diversion-apply'],
-      'evaluation-prefix:student-summation-forstudent:menu': ['学生评教', 'Course Evaluation', '/manager/for-std/extra-system/student-summation-forstudent/index'],
-    };
+    const today = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);   // 北京时间的“今天”
+    // 事项名称和链接取教务系统自己的菜单（按权限码对应），不在菜单里的才用通用名称
+    const byPerm = new Map((menus?.json?.data || []).filter(m => m.permCode && m.href).map(m => [m.permCode, m]));
     const items = (open.json?.data || []).filter(x => !x.endDateTime || x.endDateTime >= today).map(x => {
-      const d = OPEN[x.permCode] || [x.permCode, x.permCode, '/home/'];
-      return { zh: d[0], en: d[1], url: d[2].startsWith('#') ? d[2] : BASE + d[2], start: x.startDateTime, end: x.endDateTime };
+      const m = byPerm.get(x.permCode);
+      const isSelect = x.permCode === 'for-std-course-select:menu';
+      return { zh: m?.nameZh || m?.menuNameZh || '教务事项', en: m?.nameEn || m?.menuNameEn || 'Academic task',
+               url: isSelect ? '#select' : (m?.href || BASE + '/home/'), start: x.startDateTime, end: x.endDateTime };
     });
     return { semester: h.currentSemester || null, week: Number(h.weekIndex) || null, lastWeek: Number(h.lastWeekIndex) || null, inSemester: !!h.isInSemester, open: items };
   }
@@ -178,20 +177,23 @@ export class Ams {
 
   async studentInfo() {
     const sid = await this.studentId();
-    const html = (await this.get(`/student/for-std/student-info/info/${sid}`)).text;
-    const text = ' ' + html.replace(/(学籍信息|拓展信息|照片信息|家庭成员|家庭信息|基本信息)/g, ' ').replace(/<script[\s\S]*?<\/script>/g, '').replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ') + ' 结束 : ';
+    const pairs = html => [...html.matchAll(/content-item-label"><span>([^<]*)<\/span>[\s\S]*?content-item-value">\s*<div class="no-detail-info">([\s\S]*?)<\/div>/g)]
+      .map(m => [m[1].trim(), m[2].replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim()]);
+    const [zh, en] = await Promise.all(['zh', 'en'].map(l => this.get(`/student/for-std/student-info/info/${sid}`, l).then(r => pairs(r.text)).catch(() => [])));
     // 只取学业相关字段；证件号、电话、住址、家庭成员这类隐私信息一概不取
     const KEYS = ['姓名', '姓名拼音', '学号', '学院', '专业', '所在年级', '层次', '学生类别', '学制', '学习方式', '培养方案', '学籍状态', '是否在籍', '是否在校', '书院', '校区', '入学日期', '预计毕业日期'];
+    const sameShape = en.length === zh.length;
     const out = {};
-    for (const k of KEYS) {
-      const m = text.match(new RegExp(' ' + k + ' : (.+?)(?= \\S+ : )'));
-      if (m && m[1].trim() !== '--') out[k] = m[1].trim().replace(/^[A-Z]+: /, '');
-    }
+    zh.forEach(([k, v], i) => {
+      if (!KEYS.includes(k) || out[k] || !v || v === '--') return;
+      const ve = sameShape ? en[i][1] : null;
+      out[k] = { zh: v.replace(/^[A-Z]+: /, ''), en: ve && ve !== '--' ? ve.replace(/^[A-Z]+: /, '') : null };
+    });
     return out;
   }
 
-  async exams() {
-    const html = (await this.get('/student/for-std/exam-arrange')).text;
+  async exams(lang = 'zh') {
+    const html = (await this.get('/student/for-std/exam-arrange', lang)).text;
     const strip = x => x.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
     const tables = [...html.matchAll(/<table[\s\S]*?<\/table>/g)].map(t => t[0]);
     const out = [];
@@ -199,10 +201,10 @@ export class Ams {
       const head = [...t.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map(m => strip(m[1]));
       for (const row of t.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)) {
         const cells = [...row[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map(m => strip(m[1]));
-        if (cells.length && cells.some(Boolean) && !(cells.length === 1 && /^暂无/.test(cells[0]))) out.push(head.length === cells.length ? Object.fromEntries(head.map((h, i) => [h || `#${i}`, cells[i]])) : { _: cells.join(' · ') });
+        if (cells.length && cells.some(Boolean) && !(cells.length === 1 && /^(暂无|No )/i.test(cells[0]))) out.push(head.length === cells.length ? Object.fromEntries(head.map((h, i) => [h || `#${i}`, cells[i]])) : { _: cells.join(' · ') });
       }
     }
-    return { exams: out, note: out.length ? null : (strip(html.replace(/<script[\s\S]*?<\/script>/g, '')).match(/暂无[^。]*?安排/) || [null])[0] };
+    return { exams: out, parsed: tables.length > 0 || /暂无|No /.test(html) };
   }
 
   // ---------- 选课（course-selection-api） ----------
@@ -234,14 +236,22 @@ export class Ams {
     }));
   }
 
+  async turnSelect(turnId) {
+    this._turnSel = this._turnSel || new Map();
+    const c = this._turnSel.get(Number(turnId));
+    if (c && Date.now() - c.at < 10 * 60e3) return c.data;
+    const data = await this.cs(`/${await this.studentId()}/turn/${turnId}/select`);
+    this._turnSel.set(Number(turnId), { at: Date.now(), data });
+    return data;
+  }
+
+  // 这一轮选课对应的学期：选课配置里直接带着学期编号；万一没有，再按学期名去课表的学期列表里找
   async semIdForTurn(turnId) {
-    this._semOfTurn = this._semOfTurn || new Map();
-    if (this._semOfTurn.has(Number(turnId))) return this._semOfTurn.get(Number(turnId));
+    const sel = await this.turnSelect(turnId).catch(() => null);
+    if (sel?.semester?.id) return sel.semester.id;
     const turn = (await this.csTurns()).find(t => t.id === Number(turnId));
     if (!turn) throw new Error('这一轮选课不存在或已关闭');
-    const sem = (await this.semesters()).find(s => s.nameZh === turn.semesterName);
-    this._semOfTurn.set(Number(turnId), sem?.id ?? null);
-    return sem?.id ?? null;
+    return (await this.semesters()).find(s => s.nameZh === turn.semesterName)?.id ?? null;
   }
 
   lesson_(l) {
@@ -278,19 +288,24 @@ export class Ams {
   // 选课页的配置：这一轮开了哪些标签、节次时间、筛选项
   async csConfig(turnId) {
     const sid = await this.studentId();
-    const [sel, qc] = await Promise.all([this.cs(`/${sid}/turn/${turnId}/select`), this.cs(`/query-condition/${turnId}`)]);
+    const [sel, qc] = await Promise.all([this.turnSelect(turnId), this.cs(`/query-condition/${turnId}`)]);
     const tt = sel?.turn?.turnTab || {};
     const tabs = [];
     if (tt.showAllCourseTab !== false) tabs.push({ key: 'all', zh: tt.allCourseTabName || '全部课程', en: 'All Courses' });
     if (tt.showRetakeTab) tabs.push({ key: 'retake', zh: tt.retakeTabName || '重修选课', en: 'Retake' });
     if (sel?.openCollection) tabs.push({ key: 'fav', zh: '我的收藏', en: 'Favorites' });
+    // 教务系统这一轮还开了、但这里没做的标签：提示去教务系统看
+    const OTHER = [['showPlanTab', 'planTabName', '培养方案', 'Program Plan'], ['showPublicCourseTab', 'publicCourseTabName', '公共课', 'Public Courses'],
+                   ['showAcrossMajorTab', 'acrossMajorTabName', '跨专业', 'Cross-major'], ['showSelfDeptTab', 'selfDeptTabName', '本院系', 'My Department'],
+                   ['showPublicCompulsoryTab', 'publicCompulsoryTabName', '公共必修', 'Public Compulsory'], ['showPlanLessonTab', 'planLessonTabName', '计划课程', 'Planned Courses']];
+    const others = OTHER.filter(([f]) => tt[f]).map(([, n, zh, en]) => ({ zh: tt[n] || zh, en }));
     let units = [];
     if (sel?.timeTableLayoutId) {
       const lay = await this.cs(`/timetable-layout/${sel.timeTableLayoutId}`).catch(() => null);
       units = (lay?.courseUnitList || []).map(u => ({ n: u.indexNo, s: u.startTimeText, e: u.endTimeText, part: u.dayPart }));
     }
     const opt = a => (a || []).map(x => ({ id: x.id, zh: x.nameZh, en: x.nameEn || x.nameZh }));
-    return { tabs, units, courseTypes: opt(qc?.courseTypes), depts: opt(qc?.openDepartments), campuses: opt(qc?.campuses), creditLimit: !!sel?.semesterCreditUpperLimit };
+    return { tabs, others, units, courseTypes: opt(qc?.courseTypes), depts: opt(qc?.openDepartments), campuses: opt(qc?.campuses), creditLimit: !!sel?.semesterCreditUpperLimit };
   }
 
   async csRetake(turnId) {

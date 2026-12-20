@@ -244,7 +244,7 @@ const server = http.createServer(async (req, res) => {
       if (r === 'overview') return send(() => amsCached('overview', () => ams.overview(), q.has('refresh')));
       if (r === 'timetable') return send(() => amsCached('tt:' + (q.get('semester') || ''), () => ams.timetable(q.get('semester')), q.has('refresh')));
       if (r === 'student') return send(() => amsCached('student', () => ams.studentInfo(), q.has('refresh')));
-      if (r === 'exams') return send(() => amsCached('exams', () => ams.exams(), q.has('refresh')));
+      if (r === 'exams') { const lang = q.get('lang') === 'en' ? 'en' : 'zh'; return send(() => amsCached('exams:' + lang, () => ams.exams(lang), q.has('refresh'))); }
       if (r === 'cs/turns') return send(() => ams.csTurns());
       if (r === 'cs/selected') return send(() => ams.csSelected(Number(q.get('turn'))));
       if (r === 'cs/lessons') return send(() => ams.csLessons(Number(q.get('turn'))));

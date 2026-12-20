@@ -253,7 +253,8 @@ const I18N = {
     confirmNote: '这会真的提交到学校教务系统，和在教务系统里点按钮效果一样。',
     yes: '确定', no: '取消', working: '正在提交…',
     addOk: n => `已选上「${n}」`, dropOk: n => `已退掉「${n}」`, failed: '没成功：', pending: '教务系统还没给出结果，请稍后刷新已选课程确认',
-    loadFail: '加载失败：',
+    loadFail: '加载失败：', goAms: '去教务系统查看', notParsed: '没能读取这部分内容（教务系统页面可能改版了）。',
+    otherTabs: s => `教务系统这一轮还有「${s}」，这里没有单独做，课都能在“全部课程”里搜到；也可以`,
   },
   en: {
     appName: 'Academics', title: 'Academics · Westlake Student Home', back: '← Student Home', logoAlt: 'Westlake University',
@@ -281,7 +282,8 @@ const I18N = {
     confirmNote: 'This is submitted to the university’s academic system for real — same as clicking the button there.',
     yes: 'Confirm', no: 'Cancel', working: 'Submitting…',
     addOk: n => `Added “${n}”`, dropOk: n => `Dropped “${n}”`, failed: 'Didn’t work: ', pending: 'No result yet — refresh your selected courses in a moment to check',
-    loadFail: 'Failed to load: ',
+    loadFail: 'Failed to load: ', goAms: 'View in the academic system', notParsed: 'Couldn’t read this section (the academic system page may have changed).',
+    otherTabs: s => `This round also has “${s}” in the academic system, which isn’t separate here — those classes are all searchable under All Courses. Or`,
   },
 };
 let LANG = document.documentElement.lang === 'en' ? 'en' : 'zh';
@@ -316,7 +318,10 @@ async function api(path, opts = {}) {
   return j;
 }
 function showNeedLogin() { $('app').classList.add('hidden'); const n = $('needLogin'); n.classList.remove('hidden'); n.innerHTML = t('needLogin'); }
-const fail = (el, e) => { if (e instanceof NeedLogin) return showNeedLogin(); el.innerHTML = `<div class="err">${esc(t('loadFail') + e.message)}</div>`; };
+const AMS = 'https://ams.westlake.edu.cn';
+const goAms = (path = '/home/') => `<a href="${AMS + path}" target="_blank" rel="noopener">${esc(t('goAms'))} ↗</a>`;
+// 任何一块出错都只影响这一块，并给出去教务系统查看的入口
+const fail = (el, e, path) => { if (e instanceof NeedLogin) return showNeedLogin(); el.innerHTML = `<div class="err">${esc(t('loadFail') + e.message)}</div><div class="small">${goAms(path)}</div>`; };
 let toastTimer;
 function toast(msg, kind = '') { const el = $('toast'); el.textContent = msg; el.className = 'on ' + kind; clearTimeout(toastTimer); toastTimer = setTimeout(() => el.className = '', 3800); }
 
@@ -324,7 +329,7 @@ function toast(msg, kind = '') { const el = $('toast'); el.textContent = msg; el
 let overview = null;
 async function loadOverview(refresh) {
   try { overview = await api('overview' + (refresh ? '?refresh' : '')); renderOverview(); }
-  catch (e) { fail($('week'), e); $('open').innerHTML = ''; }
+  catch (e) { fail($('week'), e); $('open').innerHTML = `<div class="small muted">${goAms()}</div>`; }
 }
 function renderOverview() {
   const o = overview; if (!o) return;
@@ -335,7 +340,7 @@ function renderOverview() {
     : `<div class="muted small">${esc(t('currentSem'))} · ${esc(o.semester || '—')}</div><div class="big" style="font-size:20px">${esc(t('notInSemester'))}</div>`;
   const items = o.open || [];
   $('open').innerHTML = `<h3>${esc(t('openNow'))}</h3>` + (items.length ? `<div class="opens">${items.map(x => {
-    const c = x.url === '#select' ? '#E8710A' : colorOf(x.zh);
+    const c = x.url === '#select' ? '#E8710A' : colorOf(x.url);
     const ext = x.url.startsWith('#') ? '' : ' target="_blank" rel="noopener"';
     return `<a class="open" style="--c:${c}" href="${esc(x.url)}"${ext}>${ico(x.url === '#select' ? 'select' : 'doc', c)}<div><div class="n">${esc(LANG === 'en' ? x.en : x.zh)}</div><div class="d">${esc(x.start)} ~ ${esc(x.end)}</div></div></a>`;
   }).join('')}</div>` : `<div class="empty">${esc(t('noOpen'))}</div>`);
@@ -367,7 +372,7 @@ async function loadTimetable(semester, refresh) {
     tt = await api('timetable?' + new URLSearchParams({ ...(semester ? { semester } : {}), ...(refresh ? { refresh: 1 } : {}) }));
     const cw = curWeek(tt.semester); ttWeek = cw;
     renderTimetable();
-  } catch (e) { fail(el, e); }
+  } catch (e) { fail(el, e, "/student/for-std/course-table"); }
 }
 // “今天”按北京时间算（学校的周次、星期以北京时间为准）
 const bjNow = () => new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Shanghai' }));
@@ -461,13 +466,14 @@ function bindTT() {
 let exams = null;
 async function loadExams(refresh) {
   const el = $('p-exams'); if (!exams) el.innerHTML = skel(3);
-  try { exams = await api('exams' + (refresh ? '?refresh' : '')); renderExams(); } catch (e) { fail(el, e); }
+  try { exams = await api('exams?lang=' + LANG + (refresh ? '&refresh' : '')); exams.lang = LANG; renderExams(); } catch (e) { fail(el, e, '/student/for-std/exam-arrange'); }
 }
 function renderExams() {
   const el = $('p-exams'); if (!exams) return;
+  if (exams.lang !== LANG) return loadExams();
   const list = exams.exams || [];
   let h = `<h3>${ico('exam', '#8E4EC6')}${esc(t('tabs').exams)}</h3>`;
-  if (!list.length) h += `<div class="empty">${esc(t('noExam'))}</div>`;
+  if (!list.length) h += exams.parsed === false ? `<div class="err">${esc(t('notParsed'))}</div><div class="small">${goAms('/student/for-std/exam-arrange')}</div>` : `<div class="empty">${esc(t('noExam'))}</div>`;
   else {
     const cols = [...new Set(list.flatMap(r => Object.keys(r)))];
     h += `<div style="overflow-x:auto"><table><thead><tr>${cols.map(c => `<th>${esc(c.startsWith('#') || c === '_' ? '' : c)}</th>`).join('')}</tr></thead><tbody>${list.map(r => `<tr>${cols.map(c => `<td>${esc(r[c] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
@@ -480,13 +486,15 @@ function renderExams() {
 let student = null;
 async function loadStudent(refresh) {
   const el = $('p-student'); if (!student) el.innerHTML = skel(5);
-  try { student = await api('student' + (refresh ? '?refresh' : '')); renderStudent(); } catch (e) { fail(el, e); }
+  try { student = await api('student' + (refresh ? '?refresh' : '')); renderStudent(); } catch (e) { fail(el, e, '/student/for-std/student-info'); }
 }
 function renderStudent() {
   const el = $('p-student'); if (!student) return;
   const lab = t('student');
   el.innerHTML = `<h3>${ico('user', '#2F6FEB')}${esc(t('tabs').student)}</h3>
-    <dl class="info">${Object.keys(lab).filter(k => student[k]).map(k => `<div><dt>${esc(lab[k])}</dt><dd>${esc(student[k])}</dd></div>`).join('')}</dl>
+    ${Object.keys(student).length
+      ? `<dl class="info">${Object.keys(lab).filter(k => student[k]).map(k => `<div><dt>${esc(lab[k])}</dt><dd>${esc(LANG === 'en' ? (student[k].en || student[k].zh) : student[k].zh)}</dd></div>`).join('')}</dl>`
+      : `<div class="err">${esc(t('notParsed'))}</div><div class="small">${goAms('/student/for-std/student-info')}</div>`}
     <p class="faint small" style="margin:12px 0 0">${esc(t('studentNote'))}</p>`;
 }
 
@@ -503,7 +511,7 @@ async function loadSelect() {
     S.turn = S.turns.find(x => x.id === S.turn?.id) || S.turns[0] || null;
     if (!S.turn) { el.innerHTML = `<div class="card"><div class="empty">${esc(t('noTurn'))}</div></div>`; return; }
     await loadTurn();
-  } catch (e) { if (e instanceof NeedLogin) return showNeedLogin(); el.innerHTML = `<div class="card"><div class="err">${esc(t('loadFail') + e.message)}</div></div>`; }
+  } catch (e) { if (e instanceof NeedLogin) return showNeedLogin(); el.innerHTML = `<div class="card"><div class="err">${esc(t('loadFail') + e.message)}</div><div class="small">${goAms('/student/for-std/course-select')}</div></div>`; }
 }
 async function loadTurn() {
   S.lessons = null; S.counts = {}; S.retake = null; S.fav = null; S.slot = null; S.page = 1;
@@ -547,6 +555,7 @@ function renderSelect() {
     <div class="sgrid">
       <div class="card">
         <div class="ctabs" id="csTabs"></div>
+        ${S.cfg?.others?.length ? `<p class="muted small" style="margin:-4px 0 10px">${esc(t('otherTabs')(S.cfg.others.map(x => LANG === 'en' ? x.en : x.zh).join('、')))} ${goAms('/student/for-std/course-select')}</p>` : ''}
         <div id="csBody">${skel(6)}</div>
       </div>
       <div class="card side" id="csSel">${skel(4)}</div>
@@ -614,7 +623,7 @@ function drawList() {
 async function renderRetake(body) {
   if (!S.retake) {
     body.innerHTML = skel(4);
-    try { S.retake = await api('cs/retake?turn=' + S.turn.id); } catch (e) { return fail(body, e); }
+    try { S.retake = await api('cs/retake?turn=' + S.turn.id); } catch (e) { return fail(body, e, '/student/for-std/course-select'); }
     if (S.tab !== 'retake') return;
   }
   if (!S.retake.length) { body.innerHTML = `<div class="empty">${esc(t('noRetake'))}</div>`; return; }
@@ -626,7 +635,7 @@ async function renderRetake(body) {
 async function renderFav(body) {
   if (!S.fav) {
     body.innerHTML = skel(4);
-    try { S.fav = await api('cs/favorites?turn=' + S.turn.id); } catch (e) { return fail(body, e); }
+    try { S.fav = await api('cs/favorites?turn=' + S.turn.id); } catch (e) { return fail(body, e, '/student/for-std/course-select'); }
     if (S.tab !== 'fav') return;
   }
   if (!S.fav.length) { body.innerHTML = `<div class="empty">${esc(t('noFav'))}</div>`; return; }
