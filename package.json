@@ -1,0 +1,13 @@
+{
+  "name": "westlake-home",
+  "version": "0.1.0",
+  "description": "Self-hosted, single-user home page for Westlake University students (unofficial)",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node server.mjs",
+    "check": "node --check server.mjs && node --check login.mjs && node --check portal.mjs && node --check cdp.mjs"
+  }
+}

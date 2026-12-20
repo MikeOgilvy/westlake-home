@@ -1,0 +1,13 @@
+# 学校校徽和网站图标不随仓库发布（见 scripts/fetch-logo.sh）
+public/img/westlake-logo-*.png
+public/img/favicon.ico
+
+# 会话等本地数据（默认在 ~/.local/share/westlake-home，这里防止误放进仓库）
+session.json
+sso.json
+portal-auth-url.json
+data/
+
+node_modules/
+*.log
+.DS_Store
