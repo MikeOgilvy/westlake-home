@@ -450,9 +450,9 @@ let avatarImg = null;
 function renderMe(r) {
   if (!r?.ok) { $('me').innerHTML = `<div class="empty">${t('profileFail')}${esc(r?.error)}</div>`; return; }
   const p = r.data;
-  // 中文：主名中文、副名英文昵称；英文：主名英文名、副名中文名
+  // 中文只显示中文名；英文显示英文名，旁边附中文名（门户个人设置里的昵称不显示）
   const main = LANG === 'en' ? (p.name || p.cnName) : (p.cnName || p.name);
-  const second = LANG === 'en' ? (p.cnName && p.cnName !== p.name ? p.cnName : p.nickName) : p.nickName;
+  const second = LANG === 'en' && p.cnName && p.cnName !== p.name ? p.cnName : '';
   $('me').innerHTML = `
     <div class="avatar" id="av">${esc((p.cnName || p.name || '?').slice(-2))}</div>
     <div style="min-width:0">

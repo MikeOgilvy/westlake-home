@@ -59,7 +59,7 @@ export async function profile(api, uid) {
   const post = m.mainMemberPost || {};
   return {
     // 英文模式下 name 是英文名（如 San ZHANG），defaultName 是中文名
-    name: kv.name || m.name, cnName: m.defaultName, nickName: kv.nickName, code: kv.code || m.code,
+    name: kv.name || m.name, cnName: m.defaultName, code: kv.code || m.code,
     gender: kv.gender, email: kv.email,
     org: post.orgName, orgShort: api.lang === 'en' ? post.orgName : post.orgShortName, orgPath: post.fullName,
     post: post.postName,
