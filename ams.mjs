@@ -148,7 +148,15 @@ export class Ams {
       return { zh: m?.nameZh || m?.menuNameZh || '教务事项', en: m?.nameEn || m?.menuNameEn || 'Academic task',
                url: isSelect ? '#select' : (m?.href || BASE + '/home/'), start: x.startDateTime, end: x.endDateTime };
     });
-    return { semester: h.currentSemester || null, week: Number(h.weekIndex) || null, lastWeek: Number(h.lastWeekIndex) || null, inSemester: !!h.isInSemester, open: items };
+    // 门户首页只给中文学期名：先在课表的学期列表里找英文名，找不到按教务系统的命名规律换算
+    // （第1学期=秋季、第2学期=春季、第3学期=夏季、第4学期=冬季，学年为 当年-次年）
+    let semesterEn = null;
+    if (h.currentSemester) {
+      semesterEn = (await this.semesters().catch(() => [])).find(x => x.nameZh === h.currentSemester)?.nameEn || null;
+      const m = !semesterEn && h.currentSemester.match(/^(\d{4})年第([1-4])学期$/);
+      if (m) semesterEn = `${m[1]}-${Number(m[1]) + 1} ${['Fall', 'Spring', 'Summer', 'Winter'][m[2] - 1]} Term`;
+    }
+    return { semester: h.currentSemester || null, semesterEn, week: Number(h.weekIndex) || null, lastWeek: Number(h.lastWeekIndex) || null, inSemester: !!h.isInSemester, open: items };
   }
 
   async timetable(semesterId) {
@@ -173,8 +181,11 @@ export class Ams {
       teachers: (a.teachers || []).filter(Boolean).map(t => t.replace(/\(\d+\)$/, '')), type: a.courseType?.nameZh?.replace(/_$/, '') || '',
     }));
     // 每门课有没有教学大纲：和教务系统课表页一样取 get-data（带 searchTeachingSyllabus）
-    const syl = await this.ttSyllabus(sem.id).catch(() => new Map());
-    for (const a of acts) { const x = syl.get(a.lessonId); a.syl = x ? (x.file ? 'file' : 'page') : null; }
+    const { syl, meta } = await this.ttSyllabus(sem.id).catch(() => ({ syl: new Map(), meta: new Map() }));
+    for (const a of acts) {
+      const x = syl.get(a.lessonId); a.syl = x ? (x.file ? 'file' : 'page') : null;
+      const m = meta.get(a.lessonId); a.nameEn = m?.nameEn || null; a.typeEn = m?.typeEn || null;   // 打印用的课表数据只有中文，英文名从这里补
+    }
     return { semesters: sems.map(({ id, nameZh, nameEn, start, end }) => ({ id, nameZh, nameEn, start, end })), semester: sem, credits: vm.credits ?? null, activities: acts };
   }
 
@@ -190,13 +201,14 @@ export class Ams {
   async ttSyllabus(semesterId) {
     this._ttSyl = this._ttSyl || new Map();
     const r = await this.get(`/student/for-std/course-table/get-data?bizTypeId=2&semesterId=${Number(semesterId)}&dataId=${await this.personId()}&searchTeachingSyllabus=true`);
-    const map = new Map();
+    const map = new Map(), meta = new Map();
     for (const l of r.json?.lessons || []) {
+      meta.set(l.id, { nameEn: l.course?.nameEn || null, typeEn: l.courseType?.nameEn || null });
       if (!l.hasTeachingSyllabus) continue;
       const v = { file: !l.hasTeachingStructuredDocument && l.teachingSyllabusFileInfo?.openKey ? l.teachingSyllabusFileInfo : null };
       map.set(l.id, v); this._ttSyl.set(l.id, v);
     }
-    return map;
+    return { syl: map, meta };
   }
 
   async studentInfo() {
@@ -256,9 +268,13 @@ export class Ams {
     const turns = await this.cs(`/open-turns/${sid}`);
     // 学期英文名：选课配置里带着（教务系统的轮次名没有英文，前端按格式翻译）
     const semEn = await Promise.all((turns || []).map(t => this.turnSelect(t.id).then(x => x?.semester?.nameEn || null).catch(() => null)));
+    // 选课规则：选课系统按 x-user-locale 返回对应语言，再取一份英文
+    const enTurns = await this.request(`/course-selection-api/api/v1/student/course-select/open-turns/${sid}`, { headers: { Authorization: await this.csToken_(), 'x-user-locale': 'en' } })
+      .then(r => new Map((r.json?.data || []).map(x => [x.id, x]))).catch(() => new Map());
     return (turns || []).map((t, i) => ({
       id: t.id, name: t.name, semesterName: t.semesterName, semesterNameEn: semEn[i], bulletin: t.bulletin, allowEnter: t.allowEnter, disallowReasons: t.disallowReasons || [],
-      open: t.openDateTimeRange, select: t.selectDateTimeRange, drop: t.dropDateTimeRange, rules: t.addRulesText || [], showCount: !!t.turnMode?.showCount,
+      open: t.openDateTimeRange, select: t.selectDateTimeRange, drop: t.dropDateTimeRange, rules: t.addRulesText || [],
+      rulesEn: (enTurns.get(t.id)?.addRulesText || []).map(x => String(x).replace(/\{0\}/g, 'course of this kind').replace(/\s+$/, '')), showCount: !!t.turnMode?.showCount,
     }));
   }
 

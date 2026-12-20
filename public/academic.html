@@ -405,11 +405,12 @@ async function loadOverview(refresh) {
 }
 function renderOverview() {
   const o = overview; if (!o) return;
+  const sem = LANG === 'en' ? (o.semesterEn || o.semester) : o.semester;
   $('week').innerHTML = o.inSemester && o.week
-    ? `<div class="muted small">${esc(t('teachWeek'))} · ${esc(o.semester || '')}</div>
+    ? `<div class="muted small">${esc(t('teachWeek'))} · ${esc(sem || '')}</div>
        <div class="big">${esc(t('weekN')(o.week))}<small>${esc(t('of')(o.lastWeek || '?'))}</small></div>
        <div class="bar"><i style="width:${Math.min(100, Math.round(o.week / (o.lastWeek || o.week) * 100))}%"></i></div>`
-    : `<div class="muted small">${esc(t('currentSem'))} · ${esc(o.semester || '—')}</div><div class="big" style="font-size:20px">${esc(t('notInSemester'))}</div>`;
+    : `<div class="muted small">${esc(t('currentSem'))} · ${esc(sem || '—')}</div><div class="big" style="font-size:20px">${esc(t('notInSemester'))}</div>`;
   const items = o.open || [];
   $('open').innerHTML = `<h3>${esc(t('openNow'))}</h3>` + (items.length ? `<div class="opens">${items.map(x => {
     const c = x.url === '#select' ? '#E8710A' : colorOf(x.url);
@@ -514,14 +515,15 @@ function renderTimetable() {
   for (const a of acts) { (ut[a.startUnit] ||= {}).s = a.startTime; (ut[a.endUnit] ||= {}).e = a.endTime; }
   const weekMon = ttWeek ? new Date(day0(sem.start).getTime() + (ttWeek - 1) * 6048e5) : null;
   const todayIdx = ttWeek && ttWeek === nowWeek ? (bjNow().getDay() + 6) % 7 : -1;
-  h += gridHTML(acts, { week: ttWeek, weekMon, todayIdx, ut });
+  const loc = acts.map(a => ({ ...a, name: LANG === 'en' ? (a.nameEn || a.name) : a.name }));
+  h += gridHTML(loc, { week: ttWeek, weekMon, todayIdx, ut });
   // 课程清单
   const byCourse = new Map();
-  for (const a of acts) { const k = a.code; if (!byCourse.has(k)) byCourse.set(k, { ...a, slots: [] }); byCourse.get(k).slots.push(a); }
+  for (const a of loc) { const k = a.code; if (!byCourse.has(k)) byCourse.set(k, { ...a, slots: [] }); byCourse.get(k).slots.push(a); }
   h += `<div class="courses">${[...byCourse.values()].map(c => `<div class="course" style="--c:${colorOf(c.code)}"><span class="sw"></span><div>
       <div class="n">${esc(c.name)}</div>
-      <div class="m">${esc(c.code)} · ${esc(c.credits)} ${esc(t('credits'))}${c.type ? ' · ' + esc(c.type) : ''}</div>
-      <div class="m">${c.slots.map(s => `${esc(t('days')[s.weekday - 1])} ${s.startUnit}-${s.endUnit} · ${esc(s.weeksStr)}${LANG === 'en' ? ' wk' : '周'}`).join('；')}${c.teachers.length ? ' · ' + esc(c.teachers.join('、')) : ''}</div>
+      <div class="m">${esc(c.code)} · ${esc(c.credits)} ${esc(t('credits'))}${(LANG === 'en' ? c.typeEn : c.type) ? ' · ' + esc(LANG === 'en' ? c.typeEn : c.type) : ''}</div>
+      <div class="m">${c.slots.map(s => `${esc(t('days')[s.weekday - 1])} ${s.startUnit}-${s.endUnit} · ${esc(s.weeksStr)}${LANG === 'en' ? ' wk' : '周'}`).join(LANG === 'en' ? '; ' : '；')}${c.teachers.length ? ' · ' + esc(c.teachers.join(LANG === 'en' ? ', ' : '、')) : ''}</div>
     </div>${c.syl ? `<button class="sm syl" data-tsyl="${c.lessonId}" title="${esc(t('sylTip'))}">${esc(t('syl'))}</button>` : `<span class="faint small nosyl">${esc(t('sylNotUp'))}</span>`}</div>`).join('')}</div>`;
   el.innerHTML = h; bindTT();
   // 课表里的课：有大纲才有按钮（和教务系统课表页一致）
@@ -660,7 +662,7 @@ function renderSelect() {
           <div class="muted small">${esc(t('selectTime'))}: ${esc(tr.select?.startDateTime?.slice(0, 16))} ~ ${esc(tr.select?.endDateTime?.slice(0, 16))}
             &nbsp;·&nbsp; ${esc(t('dropTime'))}: ${esc(tr.drop?.startDateTime?.slice(0, 16))} ~ ${esc(tr.drop?.endDateTime?.slice(0, 16))}</div>
           ${tr.bulletin ? bulletinHTML(tr) : ''}
-          ${tr.rules?.length ? `<details><summary>${esc(t('rules'))}</summary><pre>${esc(tr.rules.map(r => '· ' + r).join('\n'))}</pre></details>` : ''}
+          ${tr.rules?.length ? `<details><summary>${esc(t('rules'))}</summary><pre>${esc((LANG === 'en' && tr.rulesEn?.length ? tr.rulesEn : tr.rules).map(r => '· ' + r).join('\n'))}</pre></details>` : ''}
         </div>
         <div class="countdown" id="cd">${countdown()}</div>
       </div>
