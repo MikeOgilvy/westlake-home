@@ -280,8 +280,16 @@ const server = http.createServer(async (req, res) => {
       if (tag && tag !== userTag()) return json(res, 409, { error: '账号已切换，请刷新页面', code: 'user_changed' });
       const r = url.pathname.slice(9), q = url.searchParams;
       const send = async fn => {
+        const requestGen = sessGen;
         try { await ensureAmsOwner(); return json(res, 200, await fn()); }
-        catch (e) { return json(res, e instanceof AmsAuthError ? 401 : 502, { error: e.message, code: e.code || null }); }
+        catch (e) {
+          if (e.code === 'relogin_required') {
+            if (requestGen !== sessGen) return json(res, 409, { error: '账号已切换，请刷新页面', code: 'user_changed' });
+            dropSession('选课系统令牌缺失', { byUser: true });
+            return json(res, 401, { error: '请在主页重新登录', code: 'relogin_required' });
+          }
+          return json(res, e instanceof AmsAuthError ? 401 : 502, { error: e.message, code: e.code || null });
+        }
       };
       if (r === 'overview') return send(() => amsCached('overview', () => ams.overview(), q.has('refresh')));
       if (r === 'timetable') return send(() => amsCached('tt:' + (q.get('semester') || ''), () => ams.timetable(q.get('semester')), q.has('refresh')));

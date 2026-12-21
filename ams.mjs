@@ -268,7 +268,7 @@ export class Ams {
     if (this.csToken && Date.now() - this.csTokenAt < 15 * 60e3) return this.csToken;
     const html = (await this.get('/student/for-std/course-select')).text;
     const m = html.match(/course-selection\/\?token=([^'"&]+)/);
-    if (!m) throw new Error('拿不到选课系统令牌');
+    if (!m) throw Object.assign(new AmsAuthError('拿不到选课系统令牌'), { code: 'relogin_required' });
     this.csToken = decodeURIComponent(m[1]); this.csTokenAt = Date.now();
     return this.csToken;
   }

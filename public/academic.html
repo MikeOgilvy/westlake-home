@@ -389,7 +389,7 @@ async function api(path, opts = {}) {
   await whoami;
   const r = await fetch('/api/ams/' + path, { ...opts, headers: { ...(opts.headers || {}), ...(USER ? { 'X-WH-User': USER } : {}) } });
   if (r.status === 409) { showUserChanged(); throw new NeedLogin('user_changed'); }
-  if (r.status === 401) { const j = await r.json().catch(() => ({})); throw new NeedLogin(j.error || ''); }
+  if (r.status === 401) { const j = await r.json().catch(() => ({})); if (j.code === 'relogin_required') location.replace('/?relogin=1'); throw new NeedLogin(j.error || ''); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { const e = new Error(j.error || r.status); e.code = j.code; throw e; }
   return j;
